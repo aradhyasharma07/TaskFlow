@@ -8,7 +8,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 
-export default function LoginPage() {
+export default function LoginPage({ darkMode, toggleTheme }) {
   const { startLogin, startGoogleLogin } = useAuth();
   const navigate = useNavigate();
 
@@ -63,6 +63,16 @@ export default function LoginPage() {
 
   return (
     <div className="auth-page">
+      {toggleTheme && (
+        <button
+          type="button"
+          className="auth-theme-toggle"
+          onClick={toggleTheme}
+          aria-label="Toggle Light/Dark Theme"
+        >
+          {darkMode ? '☀️' : '🌙'}
+        </button>
+      )}
       <div className="auth-card">
         <div className="auth-brand">
           <div className="auth-logo">📋</div>

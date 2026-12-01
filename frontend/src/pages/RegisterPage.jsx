@@ -8,7 +8,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 
-export default function RegisterPage() {
+export default function RegisterPage({ darkMode, toggleTheme }) {
   const { startRegister, startGoogleLogin } = useAuth();
   const navigate = useNavigate();
 
@@ -73,6 +73,16 @@ export default function RegisterPage() {
 
   return (
     <div className="auth-page">
+      {toggleTheme && (
+        <button
+          type="button"
+          className="auth-theme-toggle"
+          onClick={toggleTheme}
+          aria-label="Toggle Light/Dark Theme"
+        >
+          {darkMode ? '☀️' : '🌙'}
+        </button>
+      )}
       <div className="auth-card">
         <div className="auth-brand">
           <div className="auth-logo">🎓</div>
@@ -109,7 +119,7 @@ export default function RegisterPage() {
               id="regEmail"
               type="email"
               className="form-input"
-              placeholder="student@college.edu"
+              placeholder="you@university.edu"
               autoComplete="email"
               value={email}
               onChange={(e) => { setEmail(e.target.value); setError(''); }}

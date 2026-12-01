@@ -21,7 +21,7 @@ function formatCountdown(totalSeconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export default function OtpVerifyPage() {
+export default function OtpVerifyPage({ darkMode, toggleTheme }) {
   const {
     isAuthenticated,
     pendingOtp,
@@ -169,6 +169,16 @@ export default function OtpVerifyPage() {
 
   return (
     <div className="auth-page">
+      {toggleTheme && (
+        <button
+          type="button"
+          className="auth-theme-toggle"
+          onClick={toggleTheme}
+          aria-label="Toggle Light/Dark Theme"
+        >
+          {darkMode ? '☀️' : '🌙'}
+        </button>
+      )}
       <div className="auth-card">
         <div className="auth-brand">
           <div className="auth-logo">🔐</div>
