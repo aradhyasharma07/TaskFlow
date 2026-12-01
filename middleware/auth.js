@@ -41,6 +41,39 @@ function generateOtpSessionToken(payload, expiresInOverride = '10m') {
 }
 
 /**
+ * Verifies a pending-OTP session token (used by /verify-otp and /resend-otp).
+ */
+function verifyOtpSessionToken(token) {
+    const secret = getSecret();
+    if (!token || typeof token !== 'string') {
+        const err = new Error('OTP session token is required.');
+        err.statusCode = 401;
+        throw err;
+    }
+
+    let decoded;
+    try {
+        decoded = jwt.verify(token.trim(), secret);
+    } catch (error) {
+        const err = new Error(
+            error.name === 'TokenExpiredError'
+                ? 'Verification session has expired. Please sign in again.'
+                : 'Invalid verification session token.'
+        );
+        err.statusCode = 401;
+        throw err;
+    }
+
+    if (decoded.tokenType !== 'otp_pending' || !decoded.challengeId || !decoded.id) {
+        const err = new Error('Invalid verification session token scope.');
+        err.statusCode = 401;
+        throw err;
+    }
+
+    return decoded;
+}
+
+/**
  * Strict authentication middleware: rejects requests without a valid Bearer token.
  */
 function verifyToken(req, res, next) {
@@ -74,7 +107,7 @@ function verifyToken(req, res, next) {
 
     try {
         const decoded = jwt.verify(token, secret);
-        if (decoded.tokenType && decoded.tokenType !== 'access') {
+        if (decoded.tokenType !== 'access') {
             return res.status(401).json({
                 success: false,
                 code: 'TOKEN_INVALID',
@@ -110,7 +143,10 @@ function optionalAuth(req, res, next) {
         const token = authHeader.slice(7).trim();
         if (token) {
             try {
-                req.user = jwt.verify(token, secret);
+                const decoded = jwt.verify(token, secret);
+                if (decoded.tokenType === 'access') {
+                    req.user = decoded;
+                }
             } catch {
                 // Ignore invalid/expired token for optional auth
             }
@@ -122,6 +158,7 @@ function optionalAuth(req, res, next) {
 module.exports = {
     generateToken,
     generateOtpSessionToken,
+    verifyOtpSessionToken,
     verifyToken,
     optionalAuth
 };

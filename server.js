@@ -14,6 +14,7 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const { connectDB, getDatabaseStatus, isMongoConnected } = require('./config/db');
+const OtpChallenge = require('./models/OtpChallenge');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
 
 // Route Handlers
@@ -85,6 +86,7 @@ app.use(errorHandler);
 async function startServer() {
     try {
         await connectDB();
+        await OtpChallenge.init();
 
         const server = app.listen(PORT, () => {
             console.log(`\n==================================================`);

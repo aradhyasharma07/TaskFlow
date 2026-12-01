@@ -13,6 +13,7 @@
 // ==============================================================================
 
 require('dotenv').config();
+process.env.OTP_HMAC_SECRET = process.env.OTP_HMAC_SECRET || 'test_only_otp_hmac_secret';
 const assert = require('assert');
 const http = require('http');
 const { connectDB, disconnectDB, getDatabaseStatus, sanitizeMongoUri } = require('../config/db');
@@ -20,6 +21,8 @@ const { generateToken, verifyToken } = require('../middleware/auth');
 const { validateRegisterInput, validateLoginInput } = require('../middleware/validate');
 const { createRateLimiter } = require('../middleware/rateLimiter');
 const User = require('../models/User');
+const OtpChallenge = require('../models/OtpChallenge');
+const emailService = require('../services/emailService');
 const { app } = require('../server');
 const { authRateLimiter } = require('../routes/authRoutes');
 
@@ -166,6 +169,11 @@ async function runIntegrationChecks() {
     let server = null;
     let isIsolatedDbConfirmed = false;
     const createdEmails = [];
+    const sentOtps = [];
+    const origSendOtpEmail = emailService.sendOtpEmail;
+    emailService.sendOtpEmail = async (opts) => {
+        sentOtps.push(opts.otp);
+    };
 
     try {
         await connectDB(testUri);
@@ -178,6 +186,7 @@ async function runIntegrationChecks() {
         );
         isIsolatedDbConfirmed = true;
         console.log(`✓ Confirmed isolated test database: ${dbStatus.databaseName}`);
+        await OtpChallenge.init();
 
         server = await new Promise((resolve) => {
             const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -188,17 +197,29 @@ async function runIntegrationChecks() {
         const email = `phase2a_${Date.now()}@example.com`;
         createdEmails.push(email);
 
-        // 1. Register
+        // 1. Register (requires OTP, no full-access JWT before OTP)
         const reg = await httpRequest(port, '/api/auth/register', 'POST', {
             name: 'Phase2A Student',
             email,
             password: 'Password123!'
         });
         assert.strictEqual(reg.status, 201);
-        assert.ok(reg.data.token);
+        assert.strictEqual(reg.data.requiresOtp, true);
+        assert.strictEqual(reg.data.token, undefined);
+        assert.ok(reg.data.otpSessionToken);
         assert.strictEqual(reg.data.user.email, email);
         assert.strictEqual(reg.data.user.password, undefined);
-        console.log('✓ 1. POST /api/auth/register (201, JWT issued, no password in response)');
+        console.log('✓ 1. POST /api/auth/register (201, requiresOtp: true, no pre-OTP JWT)');
+
+        // 1b. Verify OTP for registration
+        const regOtp = sentOtps[sentOtps.length - 1];
+        const regVerify = await httpRequest(port, '/api/auth/verify-otp', 'POST', {
+            otpSessionToken: reg.data.otpSessionToken,
+            otp: regOtp
+        });
+        assert.strictEqual(regVerify.status, 200);
+        assert.ok(regVerify.data.token);
+        console.log('✓ 1b. POST /api/auth/verify-otp issued JWT after registration');
 
         // 2. Duplicate email
         const dup = await httpRequest(port, '/api/auth/register', 'POST', {
@@ -217,19 +238,31 @@ async function runIntegrationChecks() {
         assert.strictEqual(badLogin.status, 401);
         console.log('✓ 3. Wrong password rejected with 401');
 
-        // 4. Valid login
+        // 4. Valid login (requires OTP, no full-access JWT before OTP)
         const login = await httpRequest(port, '/api/auth/login', 'POST', {
             email,
             password: 'Password123!'
         });
         assert.strictEqual(login.status, 200);
-        assert.ok(login.data.token);
+        assert.strictEqual(login.data.requiresOtp, true);
+        assert.strictEqual(login.data.token, undefined);
+        assert.ok(login.data.otpSessionToken);
         assert.strictEqual(login.data.user.password, undefined);
-        console.log('✓ 4. POST /api/auth/login (200, JWT issued, no password in response)');
+        console.log('✓ 4. POST /api/auth/login (200, requiresOtp: true, no pre-OTP JWT)');
+
+        // 4b. Verify OTP for login
+        const loginOtp = sentOtps[sentOtps.length - 1];
+        const loginVerify = await httpRequest(port, '/api/auth/verify-otp', 'POST', {
+            otpSessionToken: login.data.otpSessionToken,
+            otp: loginOtp
+        });
+        assert.strictEqual(loginVerify.status, 200);
+        assert.ok(loginVerify.data.token);
+        console.log('✓ 4b. POST /api/auth/verify-otp issued JWT after login');
 
         // 5. Protected GET /api/auth/me
         const me = await httpRequest(port, '/api/auth/me', 'GET', null, {
-            Authorization: `Bearer ${login.data.token}`
+            Authorization: `Bearer ${loginVerify.data.token}`
         });
         assert.strictEqual(me.status, 200);
         assert.strictEqual(me.data.user.email, email);
@@ -258,8 +291,10 @@ async function runIntegrationChecks() {
         assert.strictEqual(notFound.data.success, false);
         console.log('✓ 7. Unknown /api route returns JSON 404');
     } finally {
+        emailService.sendOtpEmail = origSendOtpEmail;
         if (isIsolatedDbConfirmed && createdEmails.length > 0) {
             try {
+                await OtpChallenge.deleteMany({ email: { $in: createdEmails } });
                 await User.deleteMany({ email: { $in: createdEmails } });
                 console.log('✓ 8. Isolated test users cleaned up');
             } catch (cleanupErr) {
@@ -284,6 +319,10 @@ async function runIntegrationChecks() {
 (async () => {
     try {
         await runUnitChecks();
+        if (process.argv.includes('--unit-only')) {
+            console.log('\n✅ PHASE 2A AUTH UNIT TESTS PASSED! (DB integration skipped via --unit-only)\n');
+            process.exit(0);
+        }
         await runIntegrationChecks();
         console.log('\n✅ ALL PHASE 2A AUTH TESTS PASSED!\n');
         process.exit(0);

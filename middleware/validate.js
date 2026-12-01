@@ -122,10 +122,56 @@ function validateGoogleAuthInput(req, res, next) {
     next();
 }
 
+function validateOtpVerifyInput(req, res, next) {
+    const { otpSessionToken, otp } = req.body || {};
+
+    if (!otpSessionToken || typeof otpSessionToken !== 'string' || otpSessionToken.trim().length < 20) {
+        return res.status(400).json({
+            success: false,
+            error: 'Valid otpSessionToken is required'
+        });
+    }
+
+    if (otp === undefined || otp === null) {
+        return res.status(400).json({
+            success: false,
+            error: '6-digit verification code (otp) is required'
+        });
+    }
+
+    const normalizedOtp = String(otp).trim();
+    if (!/^\d{6}$/.test(normalizedOtp)) {
+        return res.status(400).json({
+            success: false,
+            error: 'Verification code must be a 6-digit number'
+        });
+    }
+
+    req.body.otpSessionToken = otpSessionToken.trim();
+    req.body.otp = normalizedOtp;
+    next();
+}
+
+function validateOtpResendInput(req, res, next) {
+    const { otpSessionToken } = req.body || {};
+
+    if (!otpSessionToken || typeof otpSessionToken !== 'string' || otpSessionToken.trim().length < 20) {
+        return res.status(400).json({
+            success: false,
+            error: 'Valid otpSessionToken is required'
+        });
+    }
+
+    req.body.otpSessionToken = otpSessionToken.trim();
+    next();
+}
+
 module.exports = {
     validateTaskInput,
     validateRegisterInput,
     validateLoginInput,
     validateGoogleAuthInput,
+    validateOtpVerifyInput,
+    validateOtpResendInput,
     validateAuthInput: validateRegisterInput
 };

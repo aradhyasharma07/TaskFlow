@@ -19,13 +19,16 @@
 // ==============================================================================
 
 require('dotenv').config();
+process.env.OTP_HMAC_SECRET = process.env.OTP_HMAC_SECRET || 'test_only_otp_hmac_secret';
 const assert = require('assert');
 const http = require('http');
 const { connectDB, disconnectDB, getDatabaseStatus, sanitizeMongoUri } = require('../config/db');
 const { validateGooglePayload, verifyGoogleIdToken } = require('../services/googleAuthService');
 const { validateGoogleAuthInput } = require('../middleware/validate');
 const { generateOtpSessionToken, verifyToken } = require('../middleware/auth');
+const emailService = require('../services/emailService');
 const User = require('../models/User');
+const OtpChallenge = require('../models/OtpChallenge');
 
 function buildIsolatedTestUri() {
     if (process.env.MONGO_TEST_URI && process.env.MONGO_TEST_URI.trim() !== '') {
@@ -207,6 +210,11 @@ async function runIntegrationChecks() {
     let server = null;
     let isIsolatedDbConfirmed = false;
     const createdEmails = [];
+    const sentOtps = [];
+    const origSendOtpEmail = emailService.sendOtpEmail;
+    emailService.sendOtpEmail = async (opts) => {
+        sentOtps.push(opts.otp);
+    };
 
     // Stub verifyGoogleIdToken in require.cache before requiring server/authRoutes
     const googleServicePath = require.resolve('../services/googleAuthService');
@@ -234,6 +242,7 @@ async function runIntegrationChecks() {
         assert.strictEqual(dbStatus.databaseName, 'taskflow_test_verify');
         isIsolatedDbConfirmed = true;
         console.log(`✓ Confirmed isolated test database: ${dbStatus.databaseName}`);
+        await OtpChallenge.init();
 
         server = await new Promise((resolve) => {
             const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -264,16 +273,24 @@ async function runIntegrationChecks() {
         assert.strictEqual(createRes.data.user.authProvider, 'google');
         console.log('✓ 1. New Google user created (201, requiresOtp: true, no access JWT)');
 
-        // 2. Returning Google user -> 200, isNewUser: false
+        // 2. Returning Google user -> 200, isNewUser: false, then verify OTP -> full JWT
         mockProfile.name = 'Google Test Student Updated';
         const returnRes = await httpRequest(port, '/api/auth/google', 'POST', {
             idToken: 'valid_stub_token_1234567890.payload.signature'
         });
         assert.strictEqual(returnRes.status, 200);
         assert.strictEqual(returnRes.data.isNewUser, false);
+        assert.strictEqual(returnRes.data.requiresOtp, true);
         assert.strictEqual(returnRes.data.token, undefined);
         assert.strictEqual(returnRes.data.user.name, 'Google Test Student Updated');
-        console.log('✓ 2. Returning Google user updated without duplicate account');
+        const gOtp = sentOtps[sentOtps.length - 1];
+        const gVerify = await httpRequest(port, '/api/auth/verify-otp', 'POST', {
+            otpSessionToken: returnRes.data.otpSessionToken,
+            otp: gOtp
+        });
+        assert.strictEqual(gVerify.status, 200);
+        assert.ok(gVerify.data.token);
+        console.log('✓ 2. Returning Google user updated & issued JWT only after OTP');
 
         // 3. Existing local user with same email -> 409 Conflict (no unsafe auto-linking)
         const localEmail = `local_conflict_${Date.now()}@example.com`;
@@ -304,9 +321,11 @@ async function runIntegrationChecks() {
         assert.strictEqual(invalidRes.status, 401);
         console.log('✓ 4. Invalid Google token rejected with 401');
     } finally {
+        emailService.sendOtpEmail = origSendOtpEmail;
         require.cache[googleServicePath].exports = originalService;
         if (isIsolatedDbConfirmed && createdEmails.length > 0) {
             try {
+                await OtpChallenge.deleteMany({ email: { $in: createdEmails } });
                 await User.deleteMany({ email: { $in: createdEmails } });
                 console.log('✓ 5. Isolated Google test users cleaned up');
             } catch (err) {

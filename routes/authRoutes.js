@@ -1,20 +1,30 @@
 // ==============================================================================
-// Phase 2A: Authentication Routes (JWT, Bcrypt, Rate Limiting & MongoDB)
+// Phase 2C: Authentication Routes (JWT, Bcrypt, Google OAuth & Mandatory Email OTP)
 // File: routes/authRoutes.js
 //
 // ENDPOINTS:
-//   POST /api/auth/register  -> Register student in MongoDB (bcrypt password hash)
-//   POST /api/auth/login     -> Authenticate student against MongoDB & issue JWT
-//   GET  /api/auth/me        -> Protected route returning current user profile
+//   POST /api/auth/register   -> Register student & send mandatory email OTP
+//   POST /api/auth/login      -> Verify credentials & send mandatory email OTP
+//   POST /api/auth/google     -> Verify Google ID token & send mandatory email OTP
+//   POST /api/auth/verify-otp -> Verify 6-digit OTP & issue full-access JWT
+//   POST /api/auth/resend-otp -> Resend OTP (60s cooldown, preserves attempt limits)
+//   GET  /api/auth/me         -> Protected route (requires full-access JWT)
 // ==============================================================================
 
 const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
-const { generateToken, generateOtpSessionToken, verifyToken } = require('../middleware/auth');
-const { validateRegisterInput, validateLoginInput, validateGoogleAuthInput } = require('../middleware/validate');
+const { generateToken, verifyToken } = require('../middleware/auth');
+const {
+    validateRegisterInput,
+    validateLoginInput,
+    validateGoogleAuthInput,
+    validateOtpVerifyInput,
+    validateOtpResendInput
+} = require('../middleware/validate');
 const { createRateLimiter } = require('../middleware/rateLimiter');
 const { verifyGoogleIdToken } = require('../services/googleAuthService');
+const { issueOtpChallenge, verifyOtpChallenge, resendOtpChallenge } = require('../services/otpService');
 const { isMongoConnected } = require('../config/db');
 
 const authRateLimiter = createRateLimiter({
@@ -45,7 +55,7 @@ function toSafeUser(user) {
     };
 }
 
-// POST /api/auth/register - Register a new student
+// POST /api/auth/register - Register a new student & send mandatory email OTP
 router.post('/register', authRateLimiter, validateRegisterInput, async (req, res, next) => {
     try {
         if (!ensureDatabase(res)) return;
@@ -69,17 +79,15 @@ router.post('/register', authRateLimiter, validateRegisterInput, async (req, res
         });
         await newUser.save();
 
-        const token = generateToken({
-            id: newUser._id,
-            email: newUser.email,
-            name: newUser.name,
-            role: newUser.role
-        });
+        const challenge = await issueOtpChallenge({ user: newUser, purpose: 'register' });
 
         return res.status(201).json({
             success: true,
-            message: 'Student registered successfully',
-            token,
+            requiresOtp: true,
+            message: 'Registration successful. Enter the 6-digit verification code sent to your email.',
+            otpSessionToken: challenge.otpSessionToken,
+            expiresInSeconds: challenge.expiresInSeconds,
+            resendCooldownSeconds: challenge.resendCooldownSeconds,
             user: toSafeUser(newUser)
         });
     } catch (error) {
@@ -87,7 +95,7 @@ router.post('/register', authRateLimiter, validateRegisterInput, async (req, res
     }
 });
 
-// POST /api/auth/login - Student login
+// POST /api/auth/login - Verify student credentials & send mandatory email OTP
 router.post('/login', authRateLimiter, validateLoginInput, async (req, res, next) => {
     try {
         if (!ensureDatabase(res)) return;
@@ -117,20 +125,15 @@ router.post('/login', authRateLimiter, validateLoginInput, async (req, res, next
             });
         }
 
-        user.lastLoginAt = new Date();
-        await user.save();
-
-        const token = generateToken({
-            id: user._id,
-            email: user.email,
-            name: user.name,
-            role: user.role
-        });
+        const challenge = await issueOtpChallenge({ user, purpose: 'login' });
 
         return res.json({
             success: true,
-            message: 'Logged in successfully',
-            token,
+            requiresOtp: true,
+            message: 'Credentials verified. Enter the 6-digit verification code sent to your email.',
+            otpSessionToken: challenge.otpSessionToken,
+            expiresInSeconds: challenge.expiresInSeconds,
+            resendCooldownSeconds: challenge.resendCooldownSeconds,
             user: toSafeUser(user)
         });
     } catch (error) {
@@ -138,8 +141,7 @@ router.post('/login', authRateLimiter, validateLoginInput, async (req, res, next
     }
 });
 
-// POST /api/auth/google - Verify Google ID token & prepare for mandatory OTP (Phase 2C)
-// NOTE: Does NOT issue a full-access JWT before email OTP verification.
+// POST /api/auth/google - Verify Google ID token & send mandatory email OTP
 router.post('/google', authRateLimiter, validateGoogleAuthInput, async (req, res, next) => {
     try {
         if (!ensureDatabase(res)) return;
@@ -151,7 +153,6 @@ router.post('/google', authRateLimiter, validateGoogleAuthInput, async (req, res
         let isNewUser = false;
 
         if (user) {
-            // Ensure email wasn't reassigned to a different existing account
             if (user.email !== email) {
                 const emailConflict = await User.findOne({ email, _id: { $ne: user._id } });
                 if (emailConflict) {
@@ -164,10 +165,8 @@ router.post('/google', authRateLimiter, validateGoogleAuthInput, async (req, res
             }
             user.name = name || user.name;
             user.avatar = avatar || user.avatar;
-            user.lastLoginAt = new Date();
             await user.save();
         } else {
-            // Prevent unsafe automatic linking to an existing local or different Google account
             const existingByEmail = await User.findOne({ email });
             if (existingByEmail) {
                 return res.status(409).json({
@@ -181,28 +180,74 @@ router.post('/google', authRateLimiter, validateGoogleAuthInput, async (req, res
                 email,
                 googleId,
                 avatar,
-                authProvider: 'google',
-                lastLoginAt: new Date()
+                authProvider: 'google'
             });
             await user.save();
             isNewUser = true;
         }
 
-        const otpSessionToken = generateOtpSessionToken({
-            id: user._id,
-            email: user.email,
-            authProvider: 'google'
-        });
+        const challenge = await issueOtpChallenge({ user, purpose: 'google' });
 
         return res.status(isNewUser ? 201 : 200).json({
             success: true,
             requiresOtp: true,
             isNewUser,
-            message: 'Google identity verified. Email OTP verification is required to complete sign-in.',
-            otpSessionToken,
+            message: 'Google identity verified. Enter the 6-digit verification code sent to your email.',
+            otpSessionToken: challenge.otpSessionToken,
+            expiresInSeconds: challenge.expiresInSeconds,
+            resendCooldownSeconds: challenge.resendCooldownSeconds,
             user: toSafeUser(user)
         });
     } catch (error) {
+        next(error);
+    }
+});
+
+// POST /api/auth/verify-otp - Verify 6-digit OTP and issue full-access JWT
+router.post('/verify-otp', authRateLimiter, validateOtpVerifyInput, async (req, res, next) => {
+    try {
+        if (!ensureDatabase(res)) return;
+
+        const { otpSessionToken, otp } = req.body;
+        const { user } = await verifyOtpChallenge({ otpSessionToken, otp });
+
+        const token = generateToken({
+            id: user._id,
+            email: user.email,
+            name: user.name,
+            role: user.role
+        });
+
+        return res.json({
+            success: true,
+            message: 'Email OTP verified successfully',
+            token,
+            user: toSafeUser(user)
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// POST /api/auth/resend-otp - Resend OTP respecting cooldown and attempt limits
+router.post('/resend-otp', authRateLimiter, validateOtpResendInput, async (req, res, next) => {
+    try {
+        if (!ensureDatabase(res)) return;
+
+        const { otpSessionToken } = req.body;
+        const result = await resendOtpChallenge({ otpSessionToken });
+
+        return res.json({
+            success: true,
+            message: 'A new 6-digit verification code has been sent to your email.',
+            otpSessionToken: result.otpSessionToken,
+            expiresInSeconds: result.expiresInSeconds,
+            resendCooldownSeconds: result.resendCooldownSeconds
+        });
+    } catch (error) {
+        if (error.retryAfterSeconds) {
+            res.setHeader('Retry-After', String(error.retryAfterSeconds));
+        }
         next(error);
     }
 });
