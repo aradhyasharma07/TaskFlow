@@ -1,14 +1,16 @@
 // ==============================================================================
-// Phase 2A: JWT (JSON Web Token) Authentication Middleware
+// Phase 5B: JWT & Role-Based Access Control (RBAC) Middleware
 // File: middleware/auth.js
 //
-// PURPOSE:
-//   - Generates and verifies signed JWTs using JWT_SECRET from environment.
-//   - Distinguishes expired vs invalid/malformed tokens cleanly.
-//   - Never uses hardcoded fallback secrets or exposes secret values.
+// SECURITY:
+//   - Verifies JWT signature, expiration, and strict tokenType ('access').
+//   - When MongoDB is connected, verifies live user existence, isActive status,
+//     and current role from MongoDB (never trusts stale JWT claims alone).
 // ==============================================================================
 
 const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const { isMongoConnected } = require('../config/db');
 
 function getSecret() {
     const secret = process.env.JWT_SECRET;
@@ -22,27 +24,17 @@ if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process
     throw new Error('FATAL SECURITY ERROR: JWT_SECRET environment variable is missing in production mode!');
 }
 
-/**
- * Generates a signed full-access JWT with expiration.
- */
 function generateToken(payload, expiresInOverride = null) {
     const secret = getSecret();
     const expiresIn = expiresInOverride || process.env.JWT_EXPIRES_IN || '7d';
     return jwt.sign({ ...payload, tokenType: 'access' }, secret, { expiresIn });
 }
 
-/**
- * Generates a short-lived pending-OTP session token (Phase 2B -> Phase 2C).
- * Explicitly rejected by verifyToken() so it cannot access protected routes.
- */
 function generateOtpSessionToken(payload, expiresInOverride = '10m') {
     const secret = getSecret();
     return jwt.sign({ ...payload, tokenType: 'otp_pending' }, secret, { expiresIn: expiresInOverride });
 }
 
-/**
- * Verifies a pending-OTP session token (used by /verify-otp and /resend-otp).
- */
 function verifyOtpSessionToken(token) {
     const secret = getSecret();
     if (!token || typeof token !== 'string') {
@@ -73,10 +65,7 @@ function verifyOtpSessionToken(token) {
     return decoded;
 }
 
-/**
- * Strict authentication middleware: rejects requests without a valid Bearer token.
- */
-function verifyToken(req, res, next) {
+async function verifyToken(req, res, next) {
     let secret;
     try {
         secret = getSecret();
@@ -105,17 +94,9 @@ function verifyToken(req, res, next) {
         });
     }
 
+    let decoded;
     try {
-        const decoded = jwt.verify(token, secret);
-        if (decoded.tokenType !== 'access') {
-            return res.status(401).json({
-                success: false,
-                code: 'TOKEN_INVALID',
-                error: 'Invalid authorization token scope. Complete verification to obtain an access token.'
-            });
-        }
-        req.user = decoded;
-        next();
+        decoded = jwt.verify(token, secret);
     } catch (error) {
         if (error.name === 'TokenExpiredError') {
             return res.status(401).json({
@@ -131,11 +112,103 @@ function verifyToken(req, res, next) {
             error: 'Invalid authorization token.'
         });
     }
+
+    if (decoded.tokenType !== 'access') {
+        return res.status(401).json({
+            success: false,
+            code: 'TOKEN_INVALID',
+            error: 'Invalid authorization token scope. Complete verification to obtain an access token.'
+        });
+    }
+
+    if (isMongoConnected()) {
+        try {
+            const dbUser = await User.findById(decoded.id).select('_id role isActive email name');
+            if (!dbUser) {
+                return res.status(401).json({
+                    success: false,
+                    code: 'ACCOUNT_NOT_FOUND',
+                    error: 'Authenticated user account no longer exists.'
+                });
+            }
+
+            if (dbUser.isActive === false) {
+                return res.status(403).json({
+                    success: false,
+                    code: 'ACCOUNT_DEACTIVATED',
+                    error: 'Account has been deactivated. Contact an administrator.'
+                });
+            }
+
+            req.user = {
+                ...decoded,
+                id: String(dbUser._id),
+                email: dbUser.email,
+                name: dbUser.name,
+                role: dbUser.role,
+                isActive: true
+            };
+        } catch (err) {
+            return next(err);
+        }
+    } else {
+        req.user = decoded;
+    }
+
+    next();
 }
 
 /**
- * Permissive authentication: attaches req.user if a valid Bearer token is present.
+ * Admin authorization middleware: verifies role and active status directly from MongoDB.
  */
+async function requireAdmin(req, res, next) {
+    if (!req.user || !req.user.id) {
+        return res.status(401).json({
+            success: false,
+            error: 'Authentication required.'
+        });
+    }
+
+    if (!isMongoConnected()) {
+        if (req.user.role !== 'admin') {
+            return res.status(403).json({
+                success: false,
+                error: 'Administrator privileges required.'
+            });
+        }
+        return next();
+    }
+
+    try {
+        const dbUser = await User.findById(req.user.id).select('role isActive');
+        if (!dbUser) {
+            return res.status(401).json({
+                success: false,
+                error: 'Authenticated user account no longer exists.'
+            });
+        }
+
+        if (dbUser.isActive === false) {
+            return res.status(403).json({
+                success: false,
+                error: 'Account has been deactivated.'
+            });
+        }
+
+        if (dbUser.role !== 'admin') {
+            return res.status(403).json({
+                success: false,
+                error: 'Administrator privileges required.'
+            });
+        }
+
+        req.user.role = dbUser.role;
+        next();
+    } catch (err) {
+        next(err);
+    }
+}
+
 function optionalAuth(req, res, next) {
     const secret = process.env.JWT_SECRET;
     const authHeader = req.headers.authorization;
@@ -160,5 +233,6 @@ module.exports = {
     generateOtpSessionToken,
     verifyOtpSessionToken,
     verifyToken,
+    requireAdmin,
     optionalAuth
 };

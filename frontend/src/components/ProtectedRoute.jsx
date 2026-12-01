@@ -47,3 +47,28 @@ export function PublicOnlyRoute({ children }) {
 
   return children;
 }
+
+export function AdminRoute({ children }) {
+  const { isAuthenticated, authLoading, user } = useAuth();
+  const location = useLocation();
+
+  if (authLoading) {
+    return (
+      <div className="auth-page">
+        <div className="auth-card" style={{ textAlign: 'center' }}>
+          <p className="auth-subtitle">Verifying administrator access...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (user?.role !== 'admin') {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}

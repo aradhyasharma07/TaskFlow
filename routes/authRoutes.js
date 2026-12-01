@@ -52,6 +52,7 @@ function toSafeUser(user) {
         name: user.name,
         email: user.email,
         role: user.role,
+        isActive: user.isActive !== false,
         authProvider: user.authProvider,
         avatar: user.avatar || null
     };
@@ -113,6 +114,13 @@ router.post('/login', authRateLimiter, validateLoginInput, async (req, res, next
             });
         }
 
+        if (user.isActive === false) {
+            return res.status(403).json({
+                success: false,
+                error: 'Your account has been deactivated. Please contact an administrator.'
+            });
+        }
+
         if (user.authProvider === 'google' && !user.password) {
             return res.status(401).json({
                 success: false,
@@ -156,6 +164,12 @@ router.post('/google', authRateLimiter, validateGoogleAuthInput, async (req, res
         let isNewUser = false;
 
         if (user) {
+            if (user.isActive === false) {
+                return res.status(403).json({
+                    success: false,
+                    error: 'Your account has been deactivated. Please contact an administrator.'
+                });
+            }
             if (user.email !== email) {
                 const emailConflict = await User.findOne({ email, _id: { $ne: user._id } });
                 if (emailConflict) {
@@ -214,6 +228,13 @@ router.post('/verify-otp', authRateLimiter, validateOtpVerifyInput, async (req, 
 
         const { otpSessionToken, otp } = req.body;
         const { user, purpose } = await verifyOtpChallenge({ otpSessionToken, otp });
+
+        if (user.isActive === false) {
+            return res.status(403).json({
+                success: false,
+                error: 'Your account has been deactivated. Please contact an administrator.'
+            });
+        }
 
         await recordActivity({
             userId: user._id,

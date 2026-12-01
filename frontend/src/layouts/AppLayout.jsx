@@ -107,6 +107,17 @@ export default function AppLayout({ darkMode, toggleTheme }) {
               {!sidebarCollapsed && <span className="sidebar-link-label">{item.label}</span>}
             </NavLink>
           ))}
+
+          {user?.role === 'admin' && (
+            <NavLink
+              to="/admin"
+              className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+              title={sidebarCollapsed ? 'Admin Panel' : undefined}
+            >
+              <span className="sidebar-link-icon" aria-hidden="true">🛡️</span>
+              {!sidebarCollapsed && <span className="sidebar-link-label">Admin Panel</span>}
+            </NavLink>
+          )}
         </nav>
 
         <div className="sidebar-footer">

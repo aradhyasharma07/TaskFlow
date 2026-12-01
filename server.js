@@ -25,6 +25,7 @@ const tipRoutes = require('./routes/tipRoutes');
 const demoRoutes = require('./routes/demoRoutes');
 const historyRoutes = require('./routes/historyRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 
 // Initialize Express Application
 const app = express();
@@ -95,6 +96,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/history', historyRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api/tips', tipRoutes);
 app.use('/api/demos', demoRoutes);
 

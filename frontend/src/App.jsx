@@ -7,8 +7,9 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { TaskProvider } from './context/TaskContext';
-import { ProtectedRoute, PublicOnlyRoute } from './components/ProtectedRoute';
+import { ProtectedRoute, PublicOnlyRoute, AdminRoute } from './components/ProtectedRoute';
 import AppLayout from './layouts/AppLayout';
+import AdminLayout from './layouts/AdminLayout';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import OtpVerifyPage from './pages/OtpVerifyPage';
@@ -18,6 +19,8 @@ import CalendarPage from './pages/CalendarPage';
 import HistoryPage from './pages/HistoryPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import SettingsPage from './pages/SettingsPage';
+import AdminDashboardPage from './pages/AdminDashboardPage';
+import AdminUsersPage from './pages/AdminUsersPage';
 import PlaceholderPage from './pages/PlaceholderPage';
 
 export default function App() {
@@ -110,6 +113,18 @@ export default function App() {
               path="settings"
               element={<SettingsPage darkMode={darkMode} setThemeMode={setDarkMode} />}
             />
+          </Route>
+
+          <Route
+            path="/admin"
+            element={
+              <AdminRoute>
+                <AdminLayout darkMode={darkMode} toggleTheme={toggleTheme} />
+              </AdminRoute>
+            }
+          >
+            <Route index element={<AdminDashboardPage />} />
+            <Route path="users" element={<AdminUsersPage />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
