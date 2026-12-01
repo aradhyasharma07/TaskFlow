@@ -39,14 +39,29 @@ app.use(express.json());
 // 3. Body Parser Middleware for URL-encoded form submissions
 app.use(express.urlencoded({ extended: true }));
 
-// 4. Static File Middleware: Serves vanilla HTML/CSS/JS frontend from root
-app.use(express.static(__dirname));
+// 4. Explicit Public Static Allowlist (never expose __dirname, uploads/, .env, or backend source)
+const PUBLIC_ROOT_FILES = new Map([
+    ['/', path.join(__dirname, 'index.html')],
+    ['/index.html', path.join(__dirname, 'index.html')],
+    ['/style.css', path.join(__dirname, 'style.css')],
+    ['/script.js', path.join(__dirname, 'script.js')],
+    ['/demo-advanced-js.html', path.join(__dirname, 'demo-advanced-js.html')]
+]);
 
-// 5. Static File Middleware: Serves uploaded task attachments
-const uploadDir = path.join(__dirname, process.env.UPLOAD_DIR || 'uploads');
-app.use('/uploads', express.static(uploadDir));
+app.get(['/', '/index.html', '/style.css', '/script.js', '/demo-advanced-js.html'], (req, res, next) => {
+    const filePath = PUBLIC_ROOT_FILES.get(req.path);
+    if (filePath && fs.existsSync(filePath)) {
+        return res.sendFile(filePath);
+    }
+    next();
+});
 
-// 6. Static File Middleware: Serves built React SPA at /app (and client-side routes)
+app.use('/assets', express.static(path.join(__dirname, 'assets')));
+app.use('/team', express.static(path.join(__dirname, 'team')));
+
+// 5. Static File Middleware: Serves built React SPA at /app (and client-side routes)
+// NOTE: Public /uploads static serving is disabled; attachments are served
+// exclusively via authenticated GET /api/tasks/:id/attachment.
 const reactDistPath = path.join(__dirname, 'frontend', 'dist');
 app.use('/app', express.static(reactDistPath));
 app.get(/^\/app(\/.*)?$/, (req, res, next) => {

@@ -7,7 +7,7 @@
 
 import React, { useRef } from 'react';
 
-export default function TaskCard({ task, onToggleComplete, onEdit, onDelete, onUploadAttachment }) {
+export default function TaskCard({ task, onToggleComplete, onEdit, onDelete, onUploadAttachment, onViewAttachment }) {
   const fileInputRef = useRef(null);
 
   const priorityClass = `priority-${task.priority || 'medium'}`;
@@ -55,14 +55,21 @@ export default function TaskCard({ task, onToggleComplete, onEdit, onDelete, onU
 
       {task.attachment && (
         <div style={{ margin: '8px 0' }}>
-          <a
-            href={`/uploads/${task.attachment}`}
-            target="_blank"
-            rel="noreferrer"
-            style={{ fontSize: '0.85rem', color: 'var(--color-primary)', textDecoration: 'underline' }}
+          <button
+            type="button"
+            onClick={() => onViewAttachment && onViewAttachment(task)}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              fontSize: '0.85rem',
+              color: 'var(--color-primary)',
+              textDecoration: 'underline'
+            }}
           >
             📎 View Attachment ({task.attachment.split('_').slice(2).join('_') || 'File'})
-          </a>
+          </button>
         </div>
       )}
 

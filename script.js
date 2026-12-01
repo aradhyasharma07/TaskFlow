@@ -538,6 +538,14 @@ function updateStatistics() {
 async function loadTasks() {
     try {
         const response = await fetch("/api/tasks");
+
+        if (response.status === 401) {
+            tasks = [];
+            showEmptyState();
+            updateStatistics();
+            showToast("Authentication required. Sign in via the React App (/app).", "info");
+            return;
+        }
         
         if (!response.ok) {
             throw new Error(`Failed to load tasks. Status: ${response.status}`);

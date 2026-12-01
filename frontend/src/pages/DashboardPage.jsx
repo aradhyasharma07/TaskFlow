@@ -1,9 +1,9 @@
 // ==============================================================================
-// Phase 2D: Protected Student Task Dashboard Page
+// Phase 3: Protected Student Task Dashboard Page (User-Isolated)
 // File: frontend/src/pages/DashboardPage.jsx
 // ==============================================================================
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Header from '../components/Header';
 import StatsCard from '../components/StatsCard';
 import StudyTip from '../components/StudyTip';
@@ -25,20 +25,40 @@ export default function DashboardPage({ darkMode, toggleTheme }) {
   const [sortBy, setSortBy] = useState('newest');
   const [toast, setToast] = useState(null);
 
-  const showToast = (message, type = 'info') => {
+  const showToast = useCallback((message, type = 'info') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
-  };
+  }, []);
 
   const authHeaders = useMemo(() => {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }, [token]);
 
-  const fetchTasks = async () => {
+  const handleUnauthorized = useCallback(
+    (res) => {
+      if (res.status === 401) {
+        setTasks([]);
+        setEditingTask(null);
+        logout();
+        return true;
+      }
+      return false;
+    },
+    [logout]
+  );
+
+  const fetchTasks = useCallback(async () => {
+    if (!token) {
+      setTasks([]);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
       const res = await fetch('/api/tasks', { headers: authHeaders });
+      if (handleUnauthorized(res)) return;
       if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch tasks`);
       const data = await res.json();
       setTasks(data);
@@ -47,11 +67,22 @@ export default function DashboardPage({ darkMode, toggleTheme }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token, authHeaders, handleUnauthorized]);
 
+  // Clear task state on account change or logout, then fetch for active user
   useEffect(() => {
+    setTasks([]);
+    setEditingTask(null);
+    setError(null);
     fetchTasks();
-  }, []);
+  }, [user?.id, token, fetchTasks]);
+
+  const handleLogout = useCallback(() => {
+    setTasks([]);
+    setEditingTask(null);
+    setError(null);
+    logout();
+  }, [logout]);
 
   const handleSaveTask = async (taskData) => {
     try {
@@ -61,6 +92,7 @@ export default function DashboardPage({ darkMode, toggleTheme }) {
           headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify({ ...taskData, completed: editingTask.completed })
         });
+        if (handleUnauthorized(res)) return;
         if (!res.ok) throw new Error('Failed to update task');
         const updated = await res.json();
         setTasks((prev) => prev.map((t) => (t.id === editingTask.id ? updated : t)));
@@ -72,6 +104,7 @@ export default function DashboardPage({ darkMode, toggleTheme }) {
           headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify(taskData)
         });
+        if (handleUnauthorized(res)) return;
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || 'Failed to create task');
@@ -102,6 +135,7 @@ export default function DashboardPage({ darkMode, toggleTheme }) {
         })
       });
 
+      if (handleUnauthorized(res)) return;
       if (!res.ok) throw new Error('Failed to update completion status');
       const updated = await res.json();
       setTasks((prev) => prev.map((t) => (t.id === taskId ? updated : t)));
@@ -119,6 +153,7 @@ export default function DashboardPage({ darkMode, toggleTheme }) {
         method: 'DELETE',
         headers: authHeaders
       });
+      if (handleUnauthorized(res)) return;
       if (!res.ok) throw new Error('Failed to delete task');
       setTasks((prev) => prev.filter((t) => t.id !== taskId));
       showToast('Task deleted successfully', 'info');
@@ -139,6 +174,7 @@ export default function DashboardPage({ darkMode, toggleTheme }) {
         body: formData
       });
 
+      if (handleUnauthorized(res)) return;
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || 'Failed to upload attachment');
@@ -147,6 +183,34 @@ export default function DashboardPage({ darkMode, toggleTheme }) {
       const result = await res.json();
       setTasks((prev) => prev.map((t) => (t.id === taskId ? result.task : t)));
       showToast('Attachment uploaded successfully!', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleViewAttachment = async (task) => {
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/attachment`, {
+        headers: authHeaders
+      });
+      if (handleUnauthorized(res)) return;
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed to load attachment');
+      }
+
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const win = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = task.attachment?.split('_').slice(2).join('_') || 'attachment';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -193,7 +257,7 @@ export default function DashboardPage({ darkMode, toggleTheme }) {
         darkMode={darkMode}
         toggleTheme={toggleTheme}
         user={user}
-        onLogout={logout}
+        onLogout={handleLogout}
       />
 
       <main className="main-content">
@@ -270,6 +334,7 @@ export default function DashboardPage({ darkMode, toggleTheme }) {
                 onEdit={(t) => { setEditingTask(t); window.scrollTo({ top: 350, behavior: 'smooth' }); }}
                 onDelete={handleDeleteTask}
                 onUploadAttachment={handleUploadAttachment}
+                onViewAttachment={handleViewAttachment}
               />
             ))}
           </section>
