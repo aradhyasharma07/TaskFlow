@@ -46,10 +46,10 @@ app.use(express.static(__dirname));
 const uploadDir = path.join(__dirname, process.env.UPLOAD_DIR || 'uploads');
 app.use('/uploads', express.static(uploadDir));
 
-// 6. Static File Middleware: Serves built React SPA at /app
+// 6. Static File Middleware: Serves built React SPA at /app (and client-side routes)
 const reactDistPath = path.join(__dirname, 'frontend', 'dist');
 app.use('/app', express.static(reactDistPath));
-app.get('/app', (req, res, next) => {
+app.get(/^\/app(\/.*)?$/, (req, res, next) => {
     const indexPath = path.join(reactDistPath, 'index.html');
     if (fs.existsSync(indexPath)) {
         return res.sendFile(indexPath);
