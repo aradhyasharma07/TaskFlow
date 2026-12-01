@@ -1,56 +1,92 @@
 // ==============================================================================
-// Lecture 41: Mongoose Schema & Model - User (Student Authentication)
+// Mongoose Schema & Model - User (Student Authentication)
 // File: models/User.js
-// 
-// TOPICS DEMONSTRATED:
-//   - Mongoose Schema definition
-//   - Schema validation (required, unique, minlength, lowercase)
-//   - Password hashing with bcrypt before saving (Lecture 39)
+//
+// Prepared for:
+//   - Local email/password authentication (bcrypt)
+//   - Future Google OAuth authentication (googleId, authProvider, avatar)
+//   - Multi-user task ownership
+//   - Never serializes password hashes in JSON/Object outputs
 // ==============================================================================
 
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
-const userSchema = new mongoose.Schema({
-    name: {
-        type: String,
-        required: [true, 'Student name is required'],
-        trim: true,
-        minlength: [2, 'Name must be at least 2 characters long']
+function stripSensitiveFields(_doc, ret) {
+    delete ret.password;
+    delete ret.__v;
+    return ret;
+}
+
+const userSchema = new mongoose.Schema(
+    {
+        name: {
+            type: String,
+            required: [true, 'Student name is required'],
+            trim: true,
+            minlength: [2, 'Name must be at least 2 characters long']
+        },
+        email: {
+            type: String,
+            required: [true, 'Email address is required'],
+            unique: true,
+            lowercase: true,
+            trim: true,
+            match: [/^\S+@\S+\.\S+$/, 'Please enter a valid email address']
+        },
+        password: {
+            type: String,
+            select: false,
+            required: [
+                function () {
+                    return this.authProvider === 'local' && !this.googleId;
+                },
+                'Password is required for local accounts'
+            ],
+            minlength: [6, 'Password must be at least 6 characters long']
+        },
+        authProvider: {
+            type: String,
+            enum: ['local', 'google'],
+            default: 'local'
+        },
+        googleId: {
+            type: String,
+            unique: true,
+            sparse: true,
+            default: undefined
+        },
+        avatar: {
+            type: String,
+            default: null
+        },
+        role: {
+            type: String,
+            enum: ['student', 'admin'],
+            default: 'student'
+        },
+        lastLoginAt: {
+            type: Date,
+            default: null
+        }
     },
-    email: {
-        type: String,
-        required: [true, 'Email address is required'],
-        unique: true,
-        lowercase: true,
-        trim: true,
-        match: [/^\S+@\S+\.\S+$/, 'Please enter a valid email address']
-    },
-    password: {
-        type: String,
-        required: [true, 'Password is required'],
-        minlength: [6, 'Password must be at least 6 characters long']
-    },
-    role: {
-        type: String,
-        enum: ['student', 'admin'],
-        default: 'student'
-    },
-    createdAt: {
-        type: Date,
-        default: Date.now
+    {
+        timestamps: true,
+        toJSON: { transform: stripSensitiveFields },
+        toObject: { transform: stripSensitiveFields }
     }
-});
+);
 
 // Pre-save hook: Hash plain text password before saving to MongoDB
 userSchema.pre('save', async function () {
-    if (!this.isModified('password')) return;
+    if (!this.password || !this.isModified('password')) return;
     const salt = await bcrypt.genSalt(10);
     this.password = await bcrypt.hash(this.password, salt);
 });
 
 // Instance method to compare incoming plain password with hashed password
 userSchema.methods.comparePassword = async function (enteredPassword) {
+    if (!this.password || !enteredPassword) return false;
     return await bcrypt.compare(enteredPassword, this.password);
 };
 

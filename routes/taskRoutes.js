@@ -1,87 +1,77 @@
 // ==============================================================================
-// Lectures 37-41: RESTful API Task Routes (CRUD, Multer Upload, & MongoDB)
+// RESTful API Task Routes (CRUD, Multer Upload & MongoDB Persistence)
 // File: routes/taskRoutes.js
-// 
-// TOPICS DEMONSTRATED:
-//   - REST API principles & CRUD endpoints (GET, POST, PUT, DELETE)
-//   - Input validation middleware (Lecture 38)
-//   - Multer file upload handling for attachments (Lecture 40)
-//   - Mongoose CRUD & populate('user') (Lecture 41)
-//   - Safe dual-mode fallback to data/tasks.json if MongoDB is offline
+//
+// Phase 1 Updates:
+//   - All operations persist directly to MongoDB via Mongoose.
+//   - Removed silent data/tasks.json fallback (data/tasks.json is preserved untouched).
+//   - Supports lookup by numeric `id` (frontend compatibility) or MongoDB `_id`.
 // ==============================================================================
 
 const express = require('express');
 const router = express.Router();
-const fs = require('fs');
-const path = require('path');
+const mongoose = require('mongoose');
 const Task = require('../models/Task');
 const upload = require('../middleware/upload');
 const { validateTaskInput } = require('../middleware/validate');
 const { optionalAuth } = require('../middleware/auth');
 const { isMongoConnected } = require('../config/db');
 
-// Path to JSON file storage
-const jsonFilePath = path.join(__dirname, '..', 'data', 'tasks.json');
-
-// --- JSON File Helpers for Fallback Mode ---
-function readTasksFromFile() {
-    try {
-        if (!fs.existsSync(jsonFilePath)) {
-            fs.writeFileSync(jsonFilePath, JSON.stringify([], null, 2));
-            return [];
-        }
-        const data = fs.readFileSync(jsonFilePath, 'utf8');
-        return JSON.parse(data || '[]');
-    } catch (err) {
-        console.error("Error reading JSON file:", err.message);
-        return [];
+function ensureDatabase(res) {
+    if (!isMongoConnected()) {
+        res.status(503).json({
+            success: false,
+            error: 'Database is currently unavailable. Please try again later.'
+        });
+        return false;
     }
+    return true;
 }
 
-function saveTasksToFile(tasks) {
-    fs.writeFileSync(jsonFilePath, JSON.stringify(tasks, null, 2), 'utf8');
+/**
+ * Finds a task by numeric legacy `id` or MongoDB `_id`.
+ */
+async function findTaskByIdentifier(identifier, populateUser = false) {
+    const numericId = Number(identifier);
+    let query = null;
+
+    if (!Number.isNaN(numericId) && String(numericId) === String(identifier).trim()) {
+        query = Task.findOne({ id: numericId });
+    } else if (mongoose.Types.ObjectId.isValid(identifier)) {
+        query = Task.findById(identifier);
+    } else {
+        return null;
+    }
+
+    if (populateUser) {
+        query = query.populate('user', 'name email');
+    }
+
+    return await query;
 }
 
-
-// ===== 1. GET ALL TASKS (CRUD: Read) =====
+// ===== 1. GET ALL TASKS =====
 router.get('/', async (req, res, next) => {
     try {
-        if (isMongoConnected()) {
-            // Lecture 41: MongoDB find() with populate() to link User info
-            const dbTasks = await Task.find().populate('user', 'name email').sort({ createdAt: -1 });
-            return res.json(dbTasks);
-        }
+        if (!ensureDatabase(res)) return;
 
-        // Fallback: Read from tasks.json
-        const fileTasks = readTasksFromFile();
-        return res.json(fileTasks);
+        const dbTasks = await Task.find()
+            .populate('user', 'name email')
+            .sort({ createdAt: -1 });
+        return res.json(dbTasks);
     } catch (error) {
         next(error);
     }
 });
 
-
 // ===== 2. GET SINGLE TASK BY ID =====
 router.get('/:id', async (req, res, next) => {
     try {
-        const taskId = Number(req.params.id);
+        if (!ensureDatabase(res)) return;
 
-        if (isMongoConnected()) {
-            // Check both numeric id and MongoDB _id
-            let task = await Task.findOne({ id: taskId }).populate('user', 'name email');
-            if (!task && req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
-                task = await Task.findById(req.params.id).populate('user', 'name email');
-            }
-            if (!task) {
-                return res.status(404).json({ success: false, error: "Task not found" });
-            }
-            return res.json(task);
-        }
-
-        const tasks = readTasksFromFile();
-        const task = tasks.find(t => t.id === taskId);
+        const task = await findTaskByIdentifier(req.params.id, true);
         if (!task) {
-            return res.status(404).json({ success: false, error: "Task not found" });
+            return res.status(404).json({ success: false, error: 'Task not found' });
         }
         return res.json(task);
     } catch (error) {
@@ -89,178 +79,91 @@ router.get('/:id', async (req, res, next) => {
     }
 });
 
-
-// ===== 3. CREATE TASK (CRUD: Create) =====
+// ===== 3. CREATE TASK =====
 router.post('/', optionalAuth, validateTaskInput, async (req, res, next) => {
     try {
+        if (!ensureDatabase(res)) return;
+
         const { title, description = '', priority = 'medium', dueDate = '' } = req.body;
-        const newId = Date.now();
-
-        if (isMongoConnected()) {
-            const newTask = new Task({
-                id: newId,
-                title,
-                description,
-                priority,
-                dueDate,
-                completed: false,
-                user: req.user ? req.user.id : null // Link student if authenticated
-            });
-
-            const savedTask = await newTask.save();
-            return res.status(201).json(savedTask);
-        }
-
-        // Fallback Mode: JSON file
-        const tasks = readTasksFromFile();
-        const newTask = {
-            id: newId,
+        const newTask = new Task({
+            id: Date.now(),
             title,
             description,
             priority,
             dueDate,
             completed: false,
-            createdAt: new Date().toISOString()
-        };
+            user: req.user ? req.user.id : null
+        });
 
-        tasks.push(newTask);
-        saveTasksToFile(tasks);
-
-        return res.status(201).json(newTask);
+        const savedTask = await newTask.save();
+        return res.status(201).json(savedTask);
     } catch (error) {
         next(error);
     }
 });
 
-
-// ===== 4. UPDATE TASK (CRUD: Update) =====
+// ===== 4. UPDATE TASK =====
 router.put('/:id', validateTaskInput, async (req, res, next) => {
     try {
-        const taskId = Number(req.params.id);
-        const { title, description, priority, dueDate, completed } = req.body;
+        if (!ensureDatabase(res)) return;
 
-        if (isMongoConnected()) {
-            let task = await Task.findOne({ id: taskId });
-            if (!task && req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
-                task = await Task.findById(req.params.id);
-            }
-
-            if (!task) {
-                return res.status(404).json({ success: false, error: "Task not found" });
-            }
-
-            task.title = title;
-            if (description !== undefined) task.description = description;
-            if (priority !== undefined) task.priority = priority;
-            if (dueDate !== undefined) task.dueDate = dueDate;
-            if (completed !== undefined) task.completed = completed;
-
-            const updatedTask = await task.save();
-            return res.json(updatedTask);
-        }
-
-        // Fallback Mode: JSON file
-        const tasks = readTasksFromFile();
-        const task = tasks.find(t => t.id === taskId);
-
+        const task = await findTaskByIdentifier(req.params.id);
         if (!task) {
-            return res.status(404).json({ success: false, error: "Task not found" });
+            return res.status(404).json({ success: false, error: 'Task not found' });
         }
 
+        const { title, description, priority, dueDate, completed } = req.body;
         task.title = title;
-        task.description = description !== undefined ? description : task.description;
-        task.priority = priority !== undefined ? priority : task.priority;
-        task.dueDate = dueDate !== undefined ? dueDate : task.dueDate;
-        task.completed = completed !== undefined ? completed : task.completed;
+        if (description !== undefined) task.description = description;
+        if (priority !== undefined) task.priority = priority;
+        if (dueDate !== undefined) task.dueDate = dueDate;
+        if (completed !== undefined) task.completed = completed;
 
-        saveTasksToFile(tasks);
-        return res.json(task);
+        const updatedTask = await task.save();
+        return res.json(updatedTask);
     } catch (error) {
         next(error);
     }
 });
 
-
-// ===== 5. DELETE TASK (CRUD: Delete) =====
+// ===== 5. DELETE TASK =====
 router.delete('/:id', async (req, res, next) => {
     try {
-        const taskId = Number(req.params.id);
+        if (!ensureDatabase(res)) return;
 
-        if (isMongoConnected()) {
-            let deleted = await Task.findOneAndDelete({ id: taskId });
-            if (!deleted && req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
-                deleted = await Task.findByIdAndDelete(req.params.id);
-            }
-
-            if (!deleted) {
-                return res.status(404).json({ success: false, error: "Task not found" });
-            }
-
-            return res.json({ success: true, message: "Task deleted successfully" });
+        const task = await findTaskByIdentifier(req.params.id);
+        if (!task) {
+            return res.status(404).json({ success: false, error: 'Task not found' });
         }
 
-        // Fallback Mode: JSON file
-        let tasks = readTasksFromFile();
-        const originalCount = tasks.length;
-        tasks = tasks.filter(t => t.id !== taskId);
-
-        if (tasks.length === originalCount) {
-            return res.status(404).json({ success: false, error: "Task not found" });
-        }
-
-        saveTasksToFile(tasks);
-        return res.json({ success: true, message: "Task deleted successfully" });
+        await task.deleteOne();
+        return res.json({ success: true, message: 'Task deleted successfully' });
     } catch (error) {
         next(error);
     }
 });
 
-
-// ===== 6. UPLOAD ATTACHMENT TO TASK (Lecture 40: Multer) =====
+// ===== 6. UPLOAD ATTACHMENT TO TASK (Multer) =====
 router.post('/:id/upload', upload.single('attachment'), async (req, res, next) => {
     try {
+        if (!ensureDatabase(res)) return;
+
         if (!req.file) {
-            return res.status(400).json({ success: false, error: "No file was uploaded" });
+            return res.status(400).json({ success: false, error: 'No file was uploaded' });
         }
 
-        const taskId = Number(req.params.id);
-        const attachmentUrl = `/uploads/${req.file.filename}`;
-
-        if (isMongoConnected()) {
-            let task = await Task.findOne({ id: taskId });
-            if (!task && req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
-                task = await Task.findById(req.params.id);
-            }
-
-            if (!task) {
-                return res.status(404).json({ success: false, error: "Task not found" });
-            }
-
-            task.attachment = req.file.filename;
-            await task.save();
-
-            return res.json({
-                success: true,
-                message: "Attachment uploaded successfully",
-                file: req.file.filename,
-                url: attachmentUrl,
-                task
-            });
-        }
-
-        // Fallback Mode: JSON file
-        const tasks = readTasksFromFile();
-        const task = tasks.find(t => t.id === taskId);
+        const task = await findTaskByIdentifier(req.params.id);
         if (!task) {
-            return res.status(404).json({ success: false, error: "Task not found" });
+            return res.status(404).json({ success: false, error: 'Task not found' });
         }
 
+        const attachmentUrl = `/uploads/${req.file.filename}`;
         task.attachment = req.file.filename;
-        saveTasksToFile(tasks);
+        await task.save();
 
         return res.json({
             success: true,
-            message: "Attachment uploaded successfully",
+            message: 'Attachment uploaded successfully',
             file: req.file.filename,
             url: attachmentUrl,
             task

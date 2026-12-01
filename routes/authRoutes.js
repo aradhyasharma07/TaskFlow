@@ -1,71 +1,86 @@
 // ==============================================================================
-// Lecture 39-40: Authentication Routes (JWT & Bcrypt)
+// Phase 2A: Authentication Routes (JWT, Bcrypt, Rate Limiting & MongoDB)
 // File: routes/authRoutes.js
-// 
+//
 // ENDPOINTS:
-//   POST /api/auth/register  -> Register student (hashes password with bcrypt)
-//   POST /api/auth/login     -> Authenticate student & return signed JWT
+//   POST /api/auth/register  -> Register student in MongoDB (bcrypt password hash)
+//   POST /api/auth/login     -> Authenticate student against MongoDB & issue JWT
 //   GET  /api/auth/me        -> Protected route returning current user profile
 // ==============================================================================
 
 const express = require('express');
 const router = express.Router();
-const bcrypt = require('bcryptjs');
 const User = require('../models/User');
-const { generateToken, verifyToken } = require('../middleware/auth');
-const { validateAuthInput } = require('../middleware/validate');
+const { generateToken, generateOtpSessionToken, verifyToken } = require('../middleware/auth');
+const { validateRegisterInput, validateLoginInput, validateGoogleAuthInput } = require('../middleware/validate');
+const { createRateLimiter } = require('../middleware/rateLimiter');
+const { verifyGoogleIdToken } = require('../services/googleAuthService');
 const { isMongoConnected } = require('../config/db');
 
-// In-memory user store fallback if MongoDB is not connected
-const memoryUsers = [];
+const authRateLimiter = createRateLimiter({
+    windowMs: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
+    maxRequests: Number(process.env.AUTH_RATE_LIMIT_MAX) || 20,
+    message: 'Too many authentication attempts. Please try again later.'
+});
+
+function ensureDatabase(res) {
+    if (!isMongoConnected()) {
+        res.status(503).json({
+            success: false,
+            error: 'Database is currently unavailable. Please try again later.'
+        });
+        return false;
+    }
+    return true;
+}
+
+function toSafeUser(user) {
+    return {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        authProvider: user.authProvider,
+        avatar: user.avatar || null
+    };
+}
 
 // POST /api/auth/register - Register a new student
-router.post('/register', validateAuthInput, async (req, res, next) => {
+router.post('/register', authRateLimiter, validateRegisterInput, async (req, res, next) => {
     try {
+        if (!ensureDatabase(res)) return;
+
         const { name, email, password } = req.body;
         const studentName = name || email.split('@')[0];
 
-        // 1. If MongoDB is connected, use Mongoose
-        if (isMongoConnected()) {
-            const existingUser = await User.findOne({ email });
-            if (existingUser) {
-                return res.status(400).json({ success: false, error: "A user with this email already exists" });
-            }
-
-            const newUser = new User({ name: studentName, email, password });
-            await newUser.save();
-
-            const token = generateToken({ id: newUser._id, email: newUser.email, name: newUser.name });
-            return res.status(201).json({
-                success: true,
-                message: "Student registered successfully (MongoDB)",
-                token,
-                user: { id: newUser._id, name: newUser.name, email: newUser.email }
+        const existingUser = await User.findOne({ email });
+        if (existingUser) {
+            return res.status(409).json({
+                success: false,
+                error: 'An account with this email already exists'
             });
         }
 
-        // 2. Fallback mode (In-memory storage)
-        const existing = memoryUsers.find(u => u.email === email);
-        if (existing) {
-            return res.status(400).json({ success: false, error: "A user with this email already exists" });
-        }
-
-        const hashedPassword = await bcrypt.hash(password, 10);
-        const fallbackUser = {
-            id: Date.now().toString(),
+        const newUser = new User({
             name: studentName,
             email,
-            password: hashedPassword,
-            createdAt: new Date()
-        };
-        memoryUsers.push(fallbackUser);
+            password,
+            authProvider: 'local'
+        });
+        await newUser.save();
 
-        const token = generateToken({ id: fallbackUser.id, email: fallbackUser.email, name: fallbackUser.name });
+        const token = generateToken({
+            id: newUser._id,
+            email: newUser.email,
+            name: newUser.name,
+            role: newUser.role
+        });
+
         return res.status(201).json({
             success: true,
-            message: "Student registered successfully (Dual-mode Fallback)",
+            message: 'Student registered successfully',
             token,
-            user: { id: fallbackUser.id, name: fallbackUser.name, email: fallbackUser.email }
+            user: toSafeUser(newUser)
         });
     } catch (error) {
         next(error);
@@ -73,62 +88,142 @@ router.post('/register', validateAuthInput, async (req, res, next) => {
 });
 
 // POST /api/auth/login - Student login
-router.post('/login', validateAuthInput, async (req, res, next) => {
+router.post('/login', authRateLimiter, validateLoginInput, async (req, res, next) => {
     try {
+        if (!ensureDatabase(res)) return;
+
         const { email, password } = req.body;
 
-        // 1. MongoDB Mode
-        if (isMongoConnected()) {
-            const user = await User.findOne({ email });
-            if (!user) {
-                return res.status(401).json({ success: false, error: "Invalid email or password" });
-            }
-
-            const isMatch = await user.comparePassword(password);
-            if (!isMatch) {
-                return res.status(401).json({ success: false, error: "Invalid email or password" });
-            }
-
-            const token = generateToken({ id: user._id, email: user.email, name: user.name });
-            return res.json({
-                success: true,
-                message: "Logged in successfully",
-                token,
-                user: { id: user._id, name: user.name, email: user.email }
+        const user = await User.findOne({ email }).select('+password');
+        if (!user) {
+            return res.status(401).json({
+                success: false,
+                error: 'Invalid email or password'
             });
         }
 
-        // 2. Fallback Mode
-        const user = memoryUsers.find(u => u.email === email);
-        if (!user) {
-            return res.status(401).json({ success: false, error: "Invalid email or password" });
+        if (user.authProvider === 'google' && !user.password) {
+            return res.status(401).json({
+                success: false,
+                error: 'This account uses Google Sign-In. Please continue with Google.'
+            });
         }
 
-        const isMatch = await bcrypt.compare(password, user.password);
+        const isMatch = await user.comparePassword(password);
         if (!isMatch) {
-            return res.status(401).json({ success: false, error: "Invalid email or password" });
+            return res.status(401).json({
+                success: false,
+                error: 'Invalid email or password'
+            });
         }
 
-        const token = generateToken({ id: user.id, email: user.email, name: user.name });
+        user.lastLoginAt = new Date();
+        await user.save();
+
+        const token = generateToken({
+            id: user._id,
+            email: user.email,
+            name: user.name,
+            role: user.role
+        });
+
         return res.json({
             success: true,
-            message: "Logged in successfully (Dual-mode)",
+            message: 'Logged in successfully',
             token,
-            user: { id: user.id, name: user.name, email: user.email }
+            user: toSafeUser(user)
         });
     } catch (error) {
         next(error);
     }
 });
 
-// GET /api/auth/me - Protected route demonstrating JWT authentication
+// POST /api/auth/google - Verify Google ID token & prepare for mandatory OTP (Phase 2C)
+// NOTE: Does NOT issue a full-access JWT before email OTP verification.
+router.post('/google', authRateLimiter, validateGoogleAuthInput, async (req, res, next) => {
+    try {
+        if (!ensureDatabase(res)) return;
+
+        const googleProfile = await verifyGoogleIdToken(req.body.idToken);
+        const { googleId, email, name, avatar } = googleProfile;
+
+        let user = await User.findOne({ googleId });
+        let isNewUser = false;
+
+        if (user) {
+            // Ensure email wasn't reassigned to a different existing account
+            if (user.email !== email) {
+                const emailConflict = await User.findOne({ email, _id: { $ne: user._id } });
+                if (emailConflict) {
+                    return res.status(409).json({
+                        success: false,
+                        error: 'Email conflict detected with an existing account.'
+                    });
+                }
+                user.email = email;
+            }
+            user.name = name || user.name;
+            user.avatar = avatar || user.avatar;
+            user.lastLoginAt = new Date();
+            await user.save();
+        } else {
+            // Prevent unsafe automatic linking to an existing local or different Google account
+            const existingByEmail = await User.findOne({ email });
+            if (existingByEmail) {
+                return res.status(409).json({
+                    success: false,
+                    error: 'An account with this email already exists using another sign-in method. Please sign in with your password.'
+                });
+            }
+
+            user = new User({
+                name,
+                email,
+                googleId,
+                avatar,
+                authProvider: 'google',
+                lastLoginAt: new Date()
+            });
+            await user.save();
+            isNewUser = true;
+        }
+
+        const otpSessionToken = generateOtpSessionToken({
+            id: user._id,
+            email: user.email,
+            authProvider: 'google'
+        });
+
+        return res.status(isNewUser ? 201 : 200).json({
+            success: true,
+            requiresOtp: true,
+            isNewUser,
+            message: 'Google identity verified. Email OTP verification is required to complete sign-in.',
+            otpSessionToken,
+            user: toSafeUser(user)
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// GET /api/auth/me - Protected route returning authenticated student profile
 router.get('/me', verifyToken, async (req, res, next) => {
     try {
-        // req.user was decoded and attached by verifyToken middleware
+        if (!ensureDatabase(res)) return;
+
+        const user = await User.findById(req.user.id);
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                error: 'Authenticated user account no longer exists'
+            });
+        }
+
         return res.json({
             success: true,
-            message: "Protected user profile accessed successfully",
-            user: req.user
+            message: 'Protected user profile accessed successfully',
+            user: toSafeUser(user)
         });
     } catch (error) {
         next(error);
@@ -136,3 +231,4 @@ router.get('/me', verifyToken, async (req, res, next) => {
 });
 
 module.exports = router;
+module.exports.authRateLimiter = authRateLimiter;
