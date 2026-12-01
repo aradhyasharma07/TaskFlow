@@ -14,6 +14,9 @@ import RegisterPage from './pages/RegisterPage';
 import OtpVerifyPage from './pages/OtpVerifyPage';
 import DashboardPage from './pages/DashboardPage';
 import TasksPage from './pages/TasksPage';
+import CalendarPage from './pages/CalendarPage';
+import HistoryPage from './pages/HistoryPage';
+import AnalyticsPage from './pages/AnalyticsPage';
 import SettingsPage from './pages/SettingsPage';
 import PlaceholderPage from './pages/PlaceholderPage';
 
@@ -67,39 +70,9 @@ export default function App() {
           >
             <Route index element={<DashboardPage />} />
             <Route path="tasks" element={<TasksPage />} />
-            <Route
-              path="calendar"
-              element={
-                <PlaceholderPage
-                  icon="📅"
-                  title="Academic Calendar"
-                  phaseLabel="Scheduled for Phase 5"
-                  description="View upcoming assignment deadlines and exam schedules in monthly and weekly calendar views."
-                />
-              }
-            />
-            <Route
-              path="history"
-              element={
-                <PlaceholderPage
-                  icon="🕒"
-                  title="Activity History"
-                  phaseLabel="Scheduled for Phase 5"
-                  description="Track your task creation, completion milestones, and account activity timeline."
-                />
-              }
-            />
-            <Route
-              path="analytics"
-              element={
-                <PlaceholderPage
-                  icon="📊"
-                  title="Productivity Analytics"
-                  phaseLabel="Scheduled for Phase 5"
-                  description="Explore completion trends, priority distribution, and weekly study productivity insights."
-                />
-              }
-            />
+            <Route path="calendar" element={<CalendarPage />} />
+            <Route path="history" element={<HistoryPage />} />
+            <Route path="analytics" element={<AnalyticsPage />} />
             <Route
               path="focus"
               element={

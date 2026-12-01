@@ -15,6 +15,7 @@ const path = require('path');
 const fs = require('fs');
 const { connectDB, getDatabaseStatus, isMongoConnected } = require('./config/db');
 const OtpChallenge = require('./models/OtpChallenge');
+const ActivityLog = require('./models/ActivityLog');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
 
 // Route Handlers
@@ -22,6 +23,8 @@ const taskRoutes = require('./routes/taskRoutes');
 const authRoutes = require('./routes/authRoutes');
 const tipRoutes = require('./routes/tipRoutes');
 const demoRoutes = require('./routes/demoRoutes');
+const historyRoutes = require('./routes/historyRoutes');
+const analyticsRoutes = require('./routes/analyticsRoutes');
 
 // Initialize Express Application
 const app = express();
@@ -90,6 +93,8 @@ app.get('/api/status', (req, res) => {
 // ===== API ROUTES =====
 app.use('/api/auth', authRoutes);
 app.use('/api/tasks', taskRoutes);
+app.use('/api/history', historyRoutes);
+app.use('/api/analytics', analyticsRoutes);
 app.use('/api/tips', tipRoutes);
 app.use('/api/demos', demoRoutes);
 
@@ -102,6 +107,7 @@ async function startServer() {
     try {
         await connectDB();
         await OtpChallenge.init();
+        await ActivityLog.init();
 
         const server = app.listen(PORT, () => {
             console.log(`\n==================================================`);

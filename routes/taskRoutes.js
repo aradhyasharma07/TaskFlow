@@ -19,6 +19,7 @@ const upload = require('../middleware/upload');
 const { validateTaskInput } = require('../middleware/validate');
 const { verifyToken } = require('../middleware/auth');
 const { isMongoConnected } = require('../config/db');
+const { recordActivity } = require('../services/activityService');
 
 const uploadDir = path.resolve(__dirname, '..', process.env.UPLOAD_DIR || 'uploads');
 
@@ -152,6 +153,11 @@ router.post('/', validateTaskInput, async (req, res, next) => {
         });
 
         const savedTask = await newTask.save();
+        await recordActivity({
+            userId: req.user.id,
+            action: 'task_created',
+            task: savedTask
+        });
         return res.status(201).json(savedTask);
     } catch (error) {
         next(error);
@@ -168,6 +174,12 @@ router.put('/:id', validateTaskInput, async (req, res, next) => {
             return res.status(404).json({ success: false, error: 'Task not found' });
         }
 
+        const wasCompleted = Boolean(task.completed);
+        const prevTitle = task.title;
+        const prevDescription = task.description;
+        const prevPriority = task.priority;
+        const prevDueDate = task.dueDate;
+
         const { title, description, priority, dueDate, completed } = req.body;
         task.title = title;
         if (description !== undefined) task.description = description;
@@ -176,6 +188,24 @@ router.put('/:id', validateTaskInput, async (req, res, next) => {
         if (completed !== undefined) task.completed = Boolean(completed);
 
         const updatedTask = await task.save();
+
+        const isNowCompleted = Boolean(updatedTask.completed);
+        const fieldsChanged =
+            updatedTask.title !== prevTitle ||
+            updatedTask.description !== prevDescription ||
+            updatedTask.priority !== prevPriority ||
+            updatedTask.dueDate !== prevDueDate;
+
+        if (!wasCompleted && isNowCompleted) {
+            await recordActivity({ userId: req.user.id, action: 'task_completed', task: updatedTask });
+        } else if (wasCompleted && !isNowCompleted) {
+            await recordActivity({ userId: req.user.id, action: 'task_reopened', task: updatedTask });
+        }
+
+        if (fieldsChanged || wasCompleted === isNowCompleted) {
+            await recordActivity({ userId: req.user.id, action: 'task_updated', task: updatedTask });
+        }
+
         return res.json(updatedTask);
     } catch (error) {
         next(error);
@@ -192,6 +222,11 @@ router.delete('/:id', async (req, res, next) => {
             return res.status(404).json({ success: false, error: 'Task not found' });
         }
 
+        await recordActivity({
+            userId: req.user.id,
+            action: 'task_deleted',
+            task
+        });
         await task.deleteOne();
         return res.json({ success: true, message: 'Task deleted successfully' });
     } catch (error) {
@@ -209,6 +244,13 @@ router.post('/:id/upload', ensureOwnedTaskForUpload, upload.single('attachment')
         const task = req.ownedTask;
         task.attachment = req.file.filename;
         await task.save();
+
+        await recordActivity({
+            userId: req.user.id,
+            action: 'attachment_uploaded',
+            task,
+            metadata: { filename: req.file.filename }
+        });
 
         const attachmentUrl = `/api/tasks/${task.id}/attachment`;
         return res.json({

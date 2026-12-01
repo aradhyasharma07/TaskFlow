@@ -6,6 +6,7 @@
 // ==============================================================================
 
 import React, { useRef } from 'react';
+import { formatDisplayDate } from '../utils/dateUtils';
 
 export default function TaskCard({ task, onToggleComplete, onEdit, onDelete, onUploadAttachment, onViewAttachment }) {
   const fileInputRef = useRef(null);
@@ -13,9 +14,7 @@ export default function TaskCard({ task, onToggleComplete, onEdit, onDelete, onU
   const priorityClass = `priority-${task.priority || 'medium'}`;
   const isCompleted = Boolean(task.completed);
 
-  const formattedDate = task.dueDate
-    ? new Date(task.dueDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
-    : 'No due date';
+  const formattedDate = formatDisplayDate(task.dueDate);
 
   const handleFileChange = (e) => {
     const file = e.target.files[0];

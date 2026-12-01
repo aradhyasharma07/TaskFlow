@@ -25,6 +25,7 @@ const {
 const { createRateLimiter } = require('../middleware/rateLimiter');
 const { verifyGoogleIdToken } = require('../services/googleAuthService');
 const { issueOtpChallenge, verifyOtpChallenge, resendOtpChallenge } = require('../services/otpService');
+const { recordActivity } = require('../services/activityService');
 const { isMongoConnected } = require('../config/db');
 
 const authRateLimiter = createRateLimiter({
@@ -209,7 +210,16 @@ router.post('/verify-otp', authRateLimiter, validateOtpVerifyInput, async (req, 
         if (!ensureDatabase(res)) return;
 
         const { otpSessionToken, otp } = req.body;
-        const { user } = await verifyOtpChallenge({ otpSessionToken, otp });
+        const { user, purpose } = await verifyOtpChallenge({ otpSessionToken, otp });
+
+        await recordActivity({
+            userId: user._id,
+            action: 'login_verified',
+            metadata: {
+                authProvider: user.authProvider,
+                purpose
+            }
+        });
 
         const token = generateToken({
             id: user._id,

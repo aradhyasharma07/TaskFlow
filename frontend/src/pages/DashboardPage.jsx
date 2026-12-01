@@ -9,6 +9,7 @@ import StatsCard from '../components/StatsCard';
 import StudyTip from '../components/StudyTip';
 import { useAuth } from '../context/AuthContext';
 import { useTasks } from '../context/TaskContext';
+import { formatDisplayDate } from '../utils/dateUtils';
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -102,7 +103,7 @@ export default function DashboardPage() {
                   <div>
                     <p className="compact-task-title">{task.title}</p>
                     <span className="compact-task-meta">
-                      Due {new Date(task.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      Due {formatDisplayDate(task.dueDate)}
                     </span>
                   </div>
                   <span className={`priority-badge priority-${task.priority || 'medium'}`}>
