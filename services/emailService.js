@@ -13,6 +13,15 @@
 
 const nodemailer = require('nodemailer');
 
+function escapeHtml(value) {
+    return String(value || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function getSmtpConfig() {
     const host = process.env.SMTP_HOST;
     const port = Number(process.env.SMTP_PORT);
@@ -178,10 +187,80 @@ async function sendSmtpTestEmail() {
     }
 }
 
+/**
+ * Sends a personalized welcome email after a student's first verified sign-in.
+ */
+async function sendWelcomeEmail({ to, name, authProvider }) {
+    const { transporter, cfg } = createTransporter();
+
+    const rawName = (name && typeof name === 'string' && name.trim()) ? name.trim() : 'Student';
+    const plainName = rawName.replace(/[\r\n<>]/g, '');
+    const htmlName = escapeHtml(rawName);
+    const providerLabel = authProvider === 'google' ? 'Google Sign-In' : 'Email & Password';
+
+    const text = [
+        `Welcome to TaskFlow, ${plainName}!`,
+        '',
+        'Your student account has been verified and is ready to use.',
+        `Sign-in method: ${providerLabel} (protected with Email OTP)`,
+        '',
+        'With TaskFlow, you can:',
+        '- Organize academic assignments and deadlines',
+        '- Track upcoming tasks on your Academic Calendar',
+        '- Review your persistent Activity History and Productivity Analytics',
+        '',
+        'Wishing you a productive semester!',
+        'The TaskFlow Team'
+    ].join('\n');
+
+    const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 12px; color: #1f2937;">
+            <h2 style="color: #4f46e5; margin-top: 0;">Welcome to TaskFlow, ${htmlName}!</h2>
+            <p style="line-height: 1.6;">
+                Your student account is now verified and ready. You signed up using <strong>${escapeHtml(providerLabel)}</strong> with Email OTP protection.
+            </p>
+            <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin: 20px 0;">
+                <p style="margin: 0 0 8px 0; font-weight: bold; color: #111827;">What you can do in TaskFlow:</p>
+                <ul style="margin: 0; padding-left: 20px; line-height: 1.7; color: #374151;">
+                    <li>Organize coursework, priorities, and due dates</li>
+                    <li>Visualize deadlines in your Academic Calendar</li>
+                    <li>Track progress with Activity History and Analytics</li>
+                </ul>
+            </div>
+            <p style="color: #4b5563; font-size: 14px; margin-bottom: 0;">
+                Wishing you a productive semester,<br />
+                <strong>The TaskFlow Team</strong>
+            </p>
+        </div>
+    `;
+
+    try {
+        const info = await transporter.sendMail({
+            from: `"${cfg.fromName}" <${cfg.user}>`,
+            to,
+            subject: 'Welcome to TaskFlow — Your Student Workspace is Ready',
+            text,
+            html
+        });
+
+        if (!info || !Array.isArray(info.accepted) || info.accepted.length === 0) {
+            throw new Error('Mail server accepted 0 recipients');
+        }
+    } catch (error) {
+        const safeMsg = sanitizeSmtpError(error, cfg);
+        console.error('❌ [Welcome Email Delivery Failed]:', safeMsg);
+        const err = new Error('Unable to deliver welcome email.');
+        err.statusCode = 503;
+        throw err;
+    }
+}
+
 module.exports = {
+    escapeHtml,
     getSmtpConfig,
     buildTransportOptions,
     sanitizeSmtpError,
     sendOtpEmail,
+    sendWelcomeEmail,
     sendSmtpTestEmail
 };

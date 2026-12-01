@@ -26,6 +26,7 @@ const { createRateLimiter } = require('../middleware/rateLimiter');
 const { verifyGoogleIdToken } = require('../services/googleAuthService');
 const { issueOtpChallenge, verifyOtpChallenge, resendOtpChallenge } = require('../services/otpService');
 const { recordActivity } = require('../services/activityService');
+const { sendWelcomeEmailIfEligible } = require('../services/welcomeEmailService');
 const { isMongoConnected } = require('../config/db');
 
 const authRateLimiter = createRateLimiter({
@@ -76,7 +77,8 @@ router.post('/register', authRateLimiter, validateRegisterInput, async (req, res
             name: studentName,
             email,
             password,
-            authProvider: 'local'
+            authProvider: 'local',
+            welcomeEmail: { status: 'pending', attempts: 0 }
         });
         await newUser.save();
 
@@ -181,7 +183,8 @@ router.post('/google', authRateLimiter, validateGoogleAuthInput, async (req, res
                 email,
                 googleId,
                 avatar,
-                authProvider: 'google'
+                authProvider: 'google',
+                welcomeEmail: { status: 'pending', attempts: 0 }
             });
             await user.save();
             isNewUser = true;
@@ -220,6 +223,8 @@ router.post('/verify-otp', authRateLimiter, validateOtpVerifyInput, async (req, 
                 purpose
             }
         });
+
+        await sendWelcomeEmailIfEligible(user);
 
         const token = generateToken({
             id: user._id,

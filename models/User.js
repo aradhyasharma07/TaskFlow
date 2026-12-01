@@ -15,6 +15,7 @@ const bcrypt = require('bcryptjs');
 function stripSensitiveFields(_doc, ret) {
     delete ret.password;
     delete ret.otpSecurity;
+    delete ret.welcomeEmail;
     delete ret.__v;
     return ret;
 }
@@ -76,6 +77,16 @@ const userSchema = new mongoose.Schema(
             failedAttemptsInWindow: { type: Number, default: 0, min: 0 },
             lockedUntil: { type: Date, default: null },
             activeChallengeId: { type: mongoose.Schema.Types.ObjectId, default: null }
+        },
+        welcomeEmail: {
+            status: {
+                type: String,
+                enum: ['pending', 'sending', 'sent', 'failed']
+            },
+            sentAt: { type: Date, default: null },
+            attempts: { type: Number, default: 0, min: 0 },
+            lastAttemptAt: { type: Date, default: null },
+            lastError: { type: String, default: null }
         }
     },
     {
