@@ -17,7 +17,8 @@ const ACTIVITY_ACTIONS = [
     'task_reopened',
     'task_deleted',
     'attachment_uploaded',
-    'login_verified'
+    'login_verified',
+    'focus_completed'
 ];
 
 const activityLogSchema = new mongoose.Schema(

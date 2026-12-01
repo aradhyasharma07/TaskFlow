@@ -10,12 +10,17 @@
 
 require('dotenv').config();
 const express = require('express');
+const http = require('http');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const { connectDB, getDatabaseStatus, isMongoConnected } = require('./config/db');
 const OtpChallenge = require('./models/OtpChallenge');
 const ActivityLog = require('./models/ActivityLog');
+const FocusSession = require('./models/FocusSession');
+const Notification = require('./models/Notification');
+const { initSocket } = require('./services/socketService');
+const { startDeadlineScheduler } = require('./services/deadlineService');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
 
 // Route Handlers
@@ -26,6 +31,8 @@ const demoRoutes = require('./routes/demoRoutes');
 const historyRoutes = require('./routes/historyRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const focusRoutes = require('./routes/focusRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 
 // Initialize Express Application
 const app = express();
@@ -97,6 +104,8 @@ app.use('/api/tasks', taskRoutes);
 app.use('/api/history', historyRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/focus', focusRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api/tips', tipRoutes);
 app.use('/api/demos', demoRoutes);
 
@@ -110,8 +119,14 @@ async function startServer() {
         await connectDB();
         await OtpChallenge.init();
         await ActivityLog.init();
+        await FocusSession.init();
+        await Notification.init();
 
-        const server = app.listen(PORT, () => {
+        const httpServer = http.createServer(app);
+        initSocket(httpServer);
+        startDeadlineScheduler();
+
+        const server = httpServer.listen(PORT, () => {
             console.log(`\n==================================================`);
             console.log(`🚀 TaskFlow Server listening on port ${PORT}`);
             console.log(`🗄️  Database: ${getDatabaseStatus().provider} (${getDatabaseStatus().databaseName})`);

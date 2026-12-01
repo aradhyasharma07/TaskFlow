@@ -23,6 +23,7 @@ const OtpChallenge = require('../models/OtpChallenge');
 const { verifyToken, requireAdmin } = require('../middleware/auth');
 const { validateRegisterInput } = require('../middleware/validate');
 const { isMongoConnected } = require('../config/db');
+const { disconnectUserSockets } = require('../services/socketService');
 
 const uploadDir = path.resolve(__dirname, '..', process.env.UPLOAD_DIR || 'uploads');
 
@@ -304,6 +305,10 @@ router.put('/users/:id', async (req, res, next) => {
         targetUser.role = nextRole;
         await targetUser.save();
 
+        if (nextIsActive === false) {
+            await disconnectUserSockets(targetUser._id);
+        }
+
         return res.json({
             success: true,
             message: 'User updated successfully',
@@ -369,6 +374,7 @@ router.delete('/users/:id', async (req, res, next) => {
             OtpChallenge.deleteMany({ user: targetUser._id })
         ]);
 
+        await disconnectUserSockets(targetUser._id);
         await targetUser.deleteOne();
 
         return res.json({

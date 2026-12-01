@@ -7,6 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { TaskProvider } from './context/TaskContext';
+import { NotificationProvider } from './context/NotificationContext';
 import { ProtectedRoute, PublicOnlyRoute, AdminRoute } from './components/ProtectedRoute';
 import AppLayout from './layouts/AppLayout';
 import AdminLayout from './layouts/AdminLayout';
@@ -18,6 +19,8 @@ import TasksPage from './pages/TasksPage';
 import CalendarPage from './pages/CalendarPage';
 import HistoryPage from './pages/HistoryPage';
 import AnalyticsPage from './pages/AnalyticsPage';
+import FocusZonePage from './pages/FocusZonePage';
+import NotificationsPage from './pages/NotificationsPage';
 import SettingsPage from './pages/SettingsPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminUsersPage from './pages/AdminUsersPage';
@@ -66,7 +69,9 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <TaskProvider>
-                  <AppLayout darkMode={darkMode} toggleTheme={toggleTheme} />
+                  <NotificationProvider>
+                    <AppLayout darkMode={darkMode} toggleTheme={toggleTheme} />
+                  </NotificationProvider>
                 </TaskProvider>
               </ProtectedRoute>
             }
@@ -76,28 +81,8 @@ export default function App() {
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="history" element={<HistoryPage />} />
             <Route path="analytics" element={<AnalyticsPage />} />
-            <Route
-              path="focus"
-              element={
-                <PlaceholderPage
-                  icon="⏱️"
-                  title="Focus Zone (Pomodoro)"
-                  phaseLabel="Scheduled for Phase 6"
-                  description="Stay focused with customizable Pomodoro study intervals linked directly to your tasks."
-                />
-              }
-            />
-            <Route
-              path="notifications"
-              element={
-                <PlaceholderPage
-                  icon="🔔"
-                  title="Notifications Center"
-                  phaseLabel="Scheduled for Phase 6"
-                  description="Receive real-time deadline reminders and task synchronization alerts."
-                />
-              }
-            />
+            <Route path="focus" element={<FocusZonePage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route
               path="assistant"
               element={

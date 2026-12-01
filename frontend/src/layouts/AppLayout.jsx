@@ -7,6 +7,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTasks } from '../context/TaskContext';
+import { useNotifications } from '../context/NotificationContext';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: '🏠', end: true },
@@ -35,6 +36,7 @@ const ROUTE_TITLES = {
 export default function AppLayout({ darkMode, toggleTheme }) {
   const { user, logout } = useAuth();
   const { toast, clearTasks } = useTasks();
+  const { unreadCount } = useNotifications();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -105,6 +107,9 @@ export default function AppLayout({ darkMode, toggleTheme }) {
             >
               <span className="sidebar-link-icon" aria-hidden="true">{item.icon}</span>
               {!sidebarCollapsed && <span className="sidebar-link-label">{item.label}</span>}
+              {item.to === '/notifications' && unreadCount > 0 && (
+                <span className="nav-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+              )}
             </NavLink>
           ))}
 
@@ -148,6 +153,19 @@ export default function AppLayout({ darkMode, toggleTheme }) {
           </div>
 
           <div className="topbar-right">
+            <button
+              type="button"
+              className="topbar-icon-btn topbar-bell-btn"
+              onClick={() => navigate('/notifications')}
+              aria-label={`Notifications (${unreadCount} unread)`}
+              title="Notifications"
+            >
+              🔔
+              {unreadCount > 0 && (
+                <span className="topbar-bell-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+              )}
+            </button>
+
             <button
               type="button"
               className="topbar-icon-btn"
