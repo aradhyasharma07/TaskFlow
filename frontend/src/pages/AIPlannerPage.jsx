@@ -4,6 +4,7 @@
 // ==============================================================================
 
 import React, { useState, useEffect, useCallback } from 'react';
+import axios from 'axios';
 import {
   AlertTriangle,
   BookOpen,
@@ -40,20 +41,19 @@ export default function AIPlannerPage() {
     if (!token) return;
     setLoadingHistory(true);
     try {
-      const res = await fetch('/api/v1/ai/history?limit=6', {
+      const res = await axios.get('/api/v1/ai/history', {
+        params: { limit: 6 },
         headers: { Authorization: `Bearer ${token}` }
       });
-      if (res.status === 401) {
-        logout();
-        return;
-      }
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && Array.isArray(data.items)) {
+      const data = res.data || {};
+      if (Array.isArray(data.items)) {
         setHistory(data.items);
         setActivePlan((prev) => prev || (data.items.length > 0 ? data.items[0] : null));
       }
-    } catch {
-      // Ignore transient history error
+    } catch (err) {
+      if (err?.response?.status === 401) {
+        logout();
+      }
     } finally {
       setLoadingHistory(false);
     }

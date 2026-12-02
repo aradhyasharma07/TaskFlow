@@ -3,7 +3,8 @@
 // File: frontend/src/pages/TasksPage.jsx
 // ==============================================================================
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { ListTodo, Plus, RefreshCw } from 'lucide-react';
 import TaskForm from '../components/TaskForm';
 import FilterControls from '../components/FilterControls';
@@ -13,6 +14,8 @@ import { useTasks } from '../context/TaskContext';
 import { getTodayKey } from '../utils/dateUtils';
 
 export default function TasksPage() {
+  const { taskId } = useParams();
+  const navigate = useNavigate();
   const {
     tasks,
     loading,
@@ -35,6 +38,17 @@ export default function TasksPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
 
+  useEffect(() => {
+    if (!taskId || loading || tasks.length === 0) return;
+    const match = tasks.find(
+      (t) => String(t._id) === String(taskId) || String(t.id) === String(taskId)
+    );
+    if (match) {
+      setEditingTask(match);
+      setFormModalOpen(true);
+    }
+  }, [taskId, tasks, loading]);
+
   const todayKey = getTodayKey();
   const overdueCount = useMemo(
     () => tasks.filter((t) => !t.completed && t.dueDate && t.dueDate < todayKey).length,
@@ -54,6 +68,9 @@ export default function TasksPage() {
   const handleCloseForm = () => {
     setFormModalOpen(false);
     setEditingTask(null);
+    if (taskId) {
+      navigate('/tasks', { replace: true });
+    }
   };
 
   const handleSave = async (taskData) => {

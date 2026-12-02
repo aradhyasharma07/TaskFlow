@@ -30,12 +30,13 @@ function runChecks() {
     assert(viteConfig.includes("base: '/'"), 'vite.config.js must use base: "/"');
     console.log('[PASS] Vite config uses root base "/"');
 
-    // 3. Server routing: / serves React SPA, /app preserved, /legacy & /demos kept separate
+    // 3. Server routing: / serves React SPA, /app preserved, separate legacy/demo website routes retired
     const serverJs = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
-    assert(serverJs.includes("'/legacy'"), 'Legacy demo homepage must be separated to /legacy');
+    assert(!serverJs.includes("'/legacy'"), 'Legacy demo website route must be retired');
+    assert(!serverJs.includes("'/academic-demo'"), 'Separate React academic demo route must be retired');
     assert(serverJs.includes('REACT_SPA_ROUTES'), 'server.js must mount explicit React SPA routes at / and /app');
     assert(serverJs.includes("app.use('/demos'") && serverJs.includes('academicDemoRoutes'), 'Academic EJS demos must remain mounted at /demos');
-    console.log('[PASS] server.js serves React SPA at / and /app while preserving /legacy & /demos');
+    console.log('[PASS] server.js serves unified React SPA at / and /app with legacy/academic web routes retired');
 
     // 4. Read-only audit script executes cleanly
     const auditOut = execFileSync('node', [path.join(root, 'scripts', 'auditDummyData.js'), '--unit-only'], {

@@ -95,25 +95,6 @@ function areAcademicDemosEnabled() {
     return String(process.env.ENABLE_ACADEMIC_DEMOS || '').toLowerCase() === 'true';
 }
 
-const LEGACY_DEMO_FILES = new Map([
-    ['/legacy', path.join(__dirname, 'index.html')],
-    ['/legacy.html', path.join(__dirname, 'index.html')],
-    ['/style.css', path.join(__dirname, 'style.css')],
-    ['/script.js', path.join(__dirname, 'script.js')],
-    ['/demo-advanced-js.html', path.join(__dirname, 'demo-advanced-js.html')]
-]);
-
-app.get(['/legacy', '/legacy.html', '/style.css', '/script.js', '/demo-advanced-js.html'], (req, res, next) => {
-    if (!areAcademicDemosEnabled()) {
-        return res.status(404).json({ success: false, error: 'Not found' });
-    }
-    const filePath = LEGACY_DEMO_FILES.get(req.path);
-    if (filePath && fs.existsSync(filePath)) {
-        return res.sendFile(filePath);
-    }
-    next();
-});
-
 // Built React SPA at / and /app (plus explicit client-side deep links)
 const reactDistPath = path.join(__dirname, 'frontend', 'dist');
 app.use('/assets', express.static(path.join(reactDistPath, 'assets')));
@@ -127,6 +108,7 @@ const REACT_SPA_ROUTES = [
     '/register',
     '/verify-otp',
     '/tasks',
+    /^\/tasks\/.+$/,
     '/calendar',
     '/history',
     '/analytics',

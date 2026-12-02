@@ -29,7 +29,7 @@ export default function StatsCard({
         )}
       </div>
       <div className="stat-card-bottom">
-        <p className="stat-value">{value}</p>
+        <p className="stat-value tabular-nums">{value}</p>
         {subtitle && <span className="stat-subtitle">{subtitle}</span>}
       </div>
     </div>

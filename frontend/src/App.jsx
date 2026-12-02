@@ -83,6 +83,7 @@ export default function App() {
           >
             <Route index element={<DashboardPage />} />
             <Route path="tasks" element={<TasksPage />} />
+            <Route path="tasks/:taskId" element={<TasksPage />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="history" element={<HistoryPage />} />
             <Route path="analytics" element={<AnalyticsPage />} />
