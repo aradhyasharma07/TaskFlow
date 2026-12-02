@@ -457,6 +457,49 @@ const openApiSpec = {
                 parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
                 responses: { 200: { description: 'Deleted' }, 400: { description: 'Self/last-admin guard' } }
             }
+        },
+        '/ai/generate-plan': {
+            post: {
+                tags: ['AI Planner'],
+                summary: 'Generate and persist personalized AI study plan',
+                security: [{ bearerAuth: [] }],
+                requestBody: {
+                    required: true,
+                    content: {
+                        'application/json': {
+                            schema: {
+                                type: 'object',
+                                properties: {
+                                    availableMinutes: { type: 'integer', minimum: 10, maximum: 720, example: 120 },
+                                    preferredBlockMinutes: { type: 'integer', minimum: 10, maximum: 120, example: 25 },
+                                    breakMinutes: { type: 'integer', minimum: 0, maximum: 30, example: 5 }
+                                }
+                            }
+                        }
+                    }
+                },
+                responses: {
+                    201: { description: 'Study plan generated and saved' },
+                    400: { description: 'Validation error' },
+                    503: { description: 'AI service unavailable' }
+                }
+            }
+        },
+        '/ai/history': {
+            get: {
+                tags: ['AI Planner'],
+                summary: 'Get paginated AI study plan history',
+                security: [{ bearerAuth: [] }],
+                responses: { 200: { description: 'Paginated study plans' } }
+            }
+        },
+        '/ai/model-info': {
+            get: {
+                tags: ['AI Planner'],
+                summary: 'Get AI planner model version and heuristic/ML mode requirements',
+                security: [{ bearerAuth: [] }],
+                responses: { 200: { description: 'Model metadata' }, 503: { description: 'AI service unavailable' } }
+            }
         }
     }
 };

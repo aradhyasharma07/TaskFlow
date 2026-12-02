@@ -21,6 +21,7 @@ import HistoryPage from './pages/HistoryPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import FocusZonePage from './pages/FocusZonePage';
 import NotificationsPage from './pages/NotificationsPage';
+import AIPlannerPage from './pages/AIPlannerPage';
 import SettingsPage from './pages/SettingsPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminUsersPage from './pages/AdminUsersPage';
@@ -83,17 +84,7 @@ export default function App() {
             <Route path="analytics" element={<AnalyticsPage />} />
             <Route path="focus" element={<FocusZonePage />} />
             <Route path="notifications" element={<NotificationsPage />} />
-            <Route
-              path="assistant"
-              element={
-                <PlaceholderPage
-                  icon="✨"
-                  title="AI Study Assistant"
-                  phaseLabel="Scheduled for Phase 7"
-                  description="Break down complex coursework into actionable subtasks and generate study plans."
-                />
-              }
-            />
+            <Route path="assistant" element={<AIPlannerPage />} />
             <Route
               path="settings"
               element={<SettingsPage darkMode={darkMode} setThemeMode={setDarkMode} />}

@@ -19,6 +19,7 @@ const OtpChallenge = require('./models/OtpChallenge');
 const ActivityLog = require('./models/ActivityLog');
 const FocusSession = require('./models/FocusSession');
 const Notification = require('./models/Notification');
+const StudyPlan = require('./models/StudyPlan');
 
 const { initSocket } = require('./services/socketService');
 const { startDeadlineScheduler } = require('./services/deadlineService');
@@ -35,6 +36,7 @@ const analyticsRoutes = require('./routes/analyticsRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const focusRoutes = require('./routes/focusRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const aiRoutes = require('./routes/aiRoutes');
 const academicDemoRoutes = require('./routes/academicDemoRoutes');
 
 const app = express();
@@ -155,6 +157,7 @@ function mountApiRoutes(prefix) {
     app.use(`${prefix}/admin`, adminRoutes);
     app.use(`${prefix}/focus`, focusRoutes);
     app.use(`${prefix}/notifications`, notificationRoutes);
+    app.use(`${prefix}/ai`, aiRoutes);
     app.use(`${prefix}/tips`, tipRoutes);
     app.use(`${prefix}/demos`, demoRoutes);
 }
@@ -174,7 +177,8 @@ async function startServer() {
             OtpChallenge.init(),
             ActivityLog.init(),
             FocusSession.init(),
-            Notification.init()
+            Notification.init(),
+            StudyPlan.init()
         ]);
 
         // Redis is optional: degrades gracefully if unavailable

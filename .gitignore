@@ -10,3 +10,12 @@ dist/
 frontend/dist/
 temp_streams/
 .DS_Store
+
+# Python AI Microservice
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+ai-service/.env

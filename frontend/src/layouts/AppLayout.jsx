@@ -17,7 +17,7 @@ const NAV_ITEMS = [
   { to: '/analytics', label: 'Analytics', icon: '📊' },
   { to: '/focus', label: 'Focus Zone', icon: '⏱️' },
   { to: '/notifications', label: 'Notifications', icon: '🔔' },
-  { to: '/assistant', label: 'AI Assistant', icon: '✨' },
+  { to: '/assistant', label: 'AI Planner', icon: '✨' },
   { to: '/settings', label: 'Settings', icon: '⚙️' }
 ];
 
@@ -29,7 +29,7 @@ const ROUTE_TITLES = {
   '/analytics': 'Analytics',
   '/focus': 'Focus Zone',
   '/notifications': 'Notifications',
-  '/assistant': 'AI Study Assistant',
+  '/assistant': 'AI Smart Study Planner',
   '/settings': 'Settings'
 };
 

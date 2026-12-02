@@ -1952,3 +1952,28 @@ body {
   gap: 8px;
   margin-top: 10px;
 }
+
+
+/* ==============================================================================
+   Phase 8: AI Smart Study Planner Styles
+   ============================================================================== */
+
+.ai-warnings-card {
+  border-left: 4px solid var(--color-danger);
+}
+
+.ai-warning-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  font-size: 0.9rem;
+}
+
+.ai-break-block {
+  border-style: dashed;
+  opacity: 0.9;
+}
