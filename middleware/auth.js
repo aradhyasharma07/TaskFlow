@@ -12,6 +12,13 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { isMongoConnected } = require('../config/db');
 
+function isStatelessUnitTestBypassAllowed() {
+    return (
+        process.env.NODE_ENV === 'test' &&
+        process.env.ALLOW_STATELESS_JWT_IN_UNIT_TEST === '1'
+    );
+}
+
 function getSecret() {
     const secret = process.env.JWT_SECRET;
     if (!secret || typeof secret !== 'string' || secret.trim() === '') {
@@ -151,8 +158,14 @@ async function verifyToken(req, res, next) {
         } catch (err) {
             return next(err);
         }
-    } else {
+    } else if (isStatelessUnitTestBypassAllowed()) {
         req.user = decoded;
+    } else {
+        return res.status(503).json({
+            success: false,
+            code: 'DATABASE_UNAVAILABLE',
+            error: 'Authentication service unavailable: database is disconnected.'
+        });
     }
 
     next();
@@ -170,13 +183,19 @@ async function requireAdmin(req, res, next) {
     }
 
     if (!isMongoConnected()) {
-        if (req.user.role !== 'admin') {
-            return res.status(403).json({
-                success: false,
-                error: 'Administrator privileges required.'
-            });
+        if (isStatelessUnitTestBypassAllowed()) {
+            if (req.user.role !== 'admin') {
+                return res.status(403).json({
+                    success: false,
+                    error: 'Administrator privileges required.'
+                });
+            }
+            return next();
         }
-        return next();
+        return res.status(503).json({
+            success: false,
+            error: 'Authorization service unavailable: database is disconnected.'
+        });
     }
 
     try {
@@ -209,7 +228,7 @@ async function requireAdmin(req, res, next) {
     }
 }
 
-function optionalAuth(req, res, next) {
+async function optionalAuth(req, res, next) {
     const secret = process.env.JWT_SECRET;
     const authHeader = req.headers.authorization;
     if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ') && secret) {
@@ -218,7 +237,21 @@ function optionalAuth(req, res, next) {
             try {
                 const decoded = jwt.verify(token, secret);
                 if (decoded.tokenType === 'access') {
-                    req.user = decoded;
+                    if (isMongoConnected()) {
+                        const dbUser = await User.findById(decoded.id).select('_id role isActive email name');
+                        if (dbUser && dbUser.isActive !== false) {
+                            req.user = {
+                                ...decoded,
+                                id: String(dbUser._id),
+                                email: dbUser.email,
+                                name: dbUser.name,
+                                role: dbUser.role,
+                                isActive: true
+                            };
+                        }
+                    } else if (isStatelessUnitTestBypassAllowed()) {
+                        req.user = decoded;
+                    }
                 }
             } catch {
                 // Ignore invalid/expired token for optional auth

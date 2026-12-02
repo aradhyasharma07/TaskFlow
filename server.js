@@ -1,26 +1,28 @@
 // ==============================================================================
-// TaskFlow - Backend Express Server
-// Student Task Management System
-//
-// Phase 1 Updates:
-//   - Waits for a verified MongoDB connection before accepting HTTP requests.
-//   - Exits clearly on database startup failure (no silent JSON/memory fallback).
-//   - Cloud-deployment compatible (process.env.PORT, relative paths).
+// TaskFlow - Backend Express Server (Phase 7: Advanced Backend Engineering)
 // ==============================================================================
 
 require('dotenv').config();
 const express = require('express');
 const http = require('http');
 const cors = require('cors');
+const helmet = require('helmet');
+const swaggerUi = require('swagger-ui-express');
 const path = require('path');
 const fs = require('fs');
+
 const { connectDB, getDatabaseStatus, isMongoConnected } = require('./config/db');
+const { connectRedis, getRedisStatus } = require('./config/redis');
+const { openApiSpec } = require('./config/swagger');
+
 const OtpChallenge = require('./models/OtpChallenge');
 const ActivityLog = require('./models/ActivityLog');
 const FocusSession = require('./models/FocusSession');
 const Notification = require('./models/Notification');
+
 const { initSocket } = require('./services/socketService');
 const { startDeadlineScheduler } = require('./services/deadlineService');
+const { requestLogger } = require('./middleware/requestLogger');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
 
 // Route Handlers
@@ -33,24 +35,41 @@ const analyticsRoutes = require('./routes/analyticsRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const focusRoutes = require('./routes/focusRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const academicDemoRoutes = require('./routes/academicDemoRoutes');
 
-// Initialize Express Application
 const app = express();
 app.set('trust proxy', 1);
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+
 const PORT = process.env.PORT || 3000;
 
-// ===== BUILT-IN & THIRD-PARTY MIDDLEWARE =====
+// ===== SECURITY HEADERS (HELMET) =====
+// Configured to preserve Google Identity Services, Swagger UI, and Socket.IO
+app.use(
+    helmet({
+        crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+        contentSecurityPolicy: {
+            directives: {
+                defaultSrc: ["'self'"],
+                scriptSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com'],
+                styleSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com'],
+                imgSrc: ["'self'", 'data:', 'https:', 'blob:'],
+                connectSrc: ["'self'", 'ws:', 'wss:', 'https://accounts.google.com', 'https://api.adviceslip.com'],
+                frameSrc: ["'self'", 'https://accounts.google.com'],
+                objectSrc: ["'none'"]
+            }
+        }
+    })
+);
 
-// 1. CORS Middleware
+// ===== CORE MIDDLEWARE =====
 app.use(cors());
-
-// 2. Body Parser Middleware for JSON payloads
 app.use(express.json());
-
-// 3. Body Parser Middleware for URL-encoded form submissions
 app.use(express.urlencoded({ extended: true }));
+app.use(requestLogger);
 
-// 4. Explicit Public Static Allowlist (never expose __dirname, uploads/, .env, or backend source)
+// ===== EXPLICIT PUBLIC STATIC ALLOWLIST =====
 const PUBLIC_ROOT_FILES = new Map([
     ['/', path.join(__dirname, 'index.html')],
     ['/index.html', path.join(__dirname, 'index.html')],
@@ -70,9 +89,7 @@ app.get(['/', '/index.html', '/style.css', '/script.js', '/demo-advanced-js.html
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
 app.use('/team', express.static(path.join(__dirname, 'team')));
 
-// 5. Static File Middleware: Serves built React SPA at /app (and client-side routes)
-// NOTE: Public /uploads static serving is disabled; attachments are served
-// exclusively via authenticated GET /api/tasks/:id/attachment.
+// Built React SPA at /app (and client-side routes)
 const reactDistPath = path.join(__dirname, 'frontend', 'dist');
 app.use('/app', express.static(reactDistPath));
 app.get(/^\/app(\/.*)?$/, (req, res, next) => {
@@ -83,31 +100,67 @@ app.get(/^\/app(\/.*)?$/, (req, res, next) => {
     next();
 });
 
-// ===== SYSTEM HEALTH & STATUS ROUTE =====
-app.get('/api/status', (req, res) => {
-    const dbStatus = getDatabaseStatus();
-    const healthy = isMongoConnected();
+// ===== SWAGGER / OPENAPI DOCUMENTATION =====
+app.get('/api-docs.json', (req, res) => res.json(openApiSpec));
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
-    res.status(healthy ? 200 : 503).json({
-        success: healthy,
-        project: 'TaskFlow - Student Task Management System',
-        server: 'Node.js & Express 5',
-        environment: process.env.NODE_ENV || 'development',
-        uptimeSeconds: Math.floor(process.uptime()),
-        database: dbStatus
+// ===== ISOLATED ACADEMIC DEMOS (EJS & EXPRESS SESSION) =====
+app.use('/demos', academicDemoRoutes);
+
+// ===== VERSIONED & BACKWARD-COMPATIBLE API MOUNTING (/api/v1 & /api) =====
+function mountApiRoutes(prefix) {
+    app.get(`${prefix}/health`, (req, res) => {
+        res.json({
+            success: true,
+            status: 'alive',
+            environment: process.env.NODE_ENV || 'development',
+            uptimeSeconds: Math.floor(process.uptime())
+        });
     });
-});
 
-// ===== API ROUTES =====
-app.use('/api/auth', authRoutes);
-app.use('/api/tasks', taskRoutes);
-app.use('/api/history', historyRoutes);
-app.use('/api/analytics', analyticsRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api/focus', focusRoutes);
-app.use('/api/notifications', notificationRoutes);
-app.use('/api/tips', tipRoutes);
-app.use('/api/demos', demoRoutes);
+    app.get(`${prefix}/ready`, (req, res) => {
+        const dbStatus = getDatabaseStatus();
+        const redisStatus = getRedisStatus();
+        const ready = isMongoConnected();
+
+        res.status(ready ? 200 : 503).json({
+            success: ready,
+            status: ready ? 'ready' : 'unavailable',
+            database: dbStatus,
+            redis: redisStatus
+        });
+    });
+
+    app.get(`${prefix}/status`, (req, res) => {
+        const dbStatus = getDatabaseStatus();
+        const redisStatus = getRedisStatus();
+        const healthy = isMongoConnected();
+
+        res.status(healthy ? 200 : 503).json({
+            success: healthy,
+            project: 'TaskFlow - Student Task Management System',
+            server: 'Node.js & Express 5',
+            apiVersion: 'v1',
+            environment: process.env.NODE_ENV || 'development',
+            uptimeSeconds: Math.floor(process.uptime()),
+            database: dbStatus,
+            redis: redisStatus
+        });
+    });
+
+    app.use(`${prefix}/auth`, authRoutes);
+    app.use(`${prefix}/tasks`, taskRoutes);
+    app.use(`${prefix}/history`, historyRoutes);
+    app.use(`${prefix}/analytics`, analyticsRoutes);
+    app.use(`${prefix}/admin`, adminRoutes);
+    app.use(`${prefix}/focus`, focusRoutes);
+    app.use(`${prefix}/notifications`, notificationRoutes);
+    app.use(`${prefix}/tips`, tipRoutes);
+    app.use(`${prefix}/demos`, demoRoutes);
+}
+
+mountApiRoutes('/api/v1');
+mountApiRoutes('/api');
 
 // ===== API 404 & CENTRALIZED ERROR-HANDLING MIDDLEWARE =====
 app.use('/api', notFoundHandler);
@@ -117,10 +170,15 @@ app.use(errorHandler);
 async function startServer() {
     try {
         await connectDB();
-        await OtpChallenge.init();
-        await ActivityLog.init();
-        await FocusSession.init();
-        await Notification.init();
+        await Promise.all([
+            OtpChallenge.init(),
+            ActivityLog.init(),
+            FocusSession.init(),
+            Notification.init()
+        ]);
+
+        // Redis is optional: degrades gracefully if unavailable
+        await connectRedis();
 
         const httpServer = http.createServer(app);
         initSocket(httpServer);
@@ -130,6 +188,8 @@ async function startServer() {
             console.log(`\n==================================================`);
             console.log(`🚀 TaskFlow Server listening on port ${PORT}`);
             console.log(`🗄️  Database: ${getDatabaseStatus().provider} (${getDatabaseStatus().databaseName})`);
+            console.log(`⚡ Redis:    ${getRedisStatus().state}`);
+            console.log(`📘 Swagger:  http://localhost:${PORT}/api-docs`);
             console.log(`==================================================\n`);
         });
 

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %></title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; color: #1f2937; }
+        .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; margin-bottom: 18px; background: #f9fafb; }
+        .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #e0e7ff; color: #4338ca; }
+        ul { line-height: 1.7; }
+    </style>
+</head>
+<body>
+    <span class="badge">Isolated Academic Demo — EJS SSR</span>
+    <h1><%= title %></h1>
+    <p>Rendered server-side using <strong>EJS</strong> at <code><%= renderedAt %></code>.</p>
+
+    <div class="card">
+        <h2>Demonstrated Concepts</h2>
+        <ul>
+            <% topics.forEach(function(topic) { %>
+                <li><strong><%= topic.name %></strong>: <%= topic.description %></li>
+            <% }); %>
+        </ul>
+    </div>
+
+    <p><a href="/">← Back to Legacy Demo Hub</a> | <a href="/api-docs">Open Swagger API Docs</a></p>
+</body>
+</html>

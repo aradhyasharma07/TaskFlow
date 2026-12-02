@@ -61,12 +61,17 @@ async function authenticateSocket(socket, next) {
                 email: dbUser.email,
                 name: dbUser.name
             };
-        } else {
+        } else if (
+            process.env.NODE_ENV === 'test' &&
+            process.env.ALLOW_STATELESS_JWT_IN_UNIT_TEST === '1'
+        ) {
             socket.user = {
                 id: String(decoded.id),
                 role: decoded.role || 'student',
                 email: decoded.email || ''
             };
+        } else {
+            return next(new Error('Authentication service unavailable: database is disconnected.'));
         }
 
         next();

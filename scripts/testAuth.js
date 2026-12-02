@@ -317,6 +317,10 @@ async function runIntegrationChecks() {
 }
 
 (async () => {
+    if (process.argv.includes('--unit-only')) {
+        process.env.NODE_ENV = 'test';
+        process.env.ALLOW_STATELESS_JWT_IN_UNIT_TEST = '1';
+    }
     try {
         await runUnitChecks();
         if (process.argv.includes('--unit-only')) {

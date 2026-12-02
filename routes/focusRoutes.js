@@ -18,6 +18,13 @@ const { verifyToken } = require('../middleware/auth');
 const { isMongoConnected } = require('../config/db');
 const { recordActivity } = require('../services/activityService');
 const { createNotification } = require('../services/notificationService');
+const {
+    buildUserCacheKey,
+    getJson,
+    setJson,
+    invalidateUserFocusCache,
+    invalidateUserAnalyticsCache
+} = require('../services/cacheService');
 
 router.use(verifyToken);
 
@@ -69,10 +76,16 @@ router.get('/sessions', async (req, res, next) => {
     }
 });
 
-// GET /api/focus/stats
+// GET /api/focus/stats (Redis-Cached)
 router.get('/stats', async (req, res, next) => {
     try {
         if (!ensureDatabase(res)) return;
+
+        const cacheKey = buildUserCacheKey(req.user.id, 'focus_stats', 'summary');
+        const cached = await getJson(cacheKey);
+        if (cached) {
+            return res.json({ success: true, cached: true, stats: cached });
+        }
 
         const userObjectId = new mongoose.Types.ObjectId(req.user.id);
         const now = new Date();
@@ -120,16 +133,20 @@ router.get('/stats', async (req, res, next) => {
         const today = (agg && agg.today && agg.today[0]) || { minutes: 0, sessions: 0 };
         const weekly = (agg && agg.weekly && agg.weekly[0]) || { minutes: 0, sessions: 0 };
 
+        const stats = {
+            todayMinutes: today.minutes,
+            todaySessions: today.sessions,
+            weeklyMinutes: weekly.minutes,
+            weeklySessions: weekly.sessions,
+            completedSessions: overall.completedSessions,
+            totalMinutes: overall.totalMinutes
+        };
+
+        await setJson(cacheKey, stats, 60);
         return res.json({
             success: true,
-            stats: {
-                todayMinutes: today.minutes,
-                todaySessions: today.sessions,
-                weeklyMinutes: weekly.minutes,
-                weeklySessions: weekly.sessions,
-                completedSessions: overall.completedSessions,
-                totalMinutes: overall.totalMinutes
-            }
+            cached: false,
+            stats
         });
     } catch (error) {
         next(error);
@@ -242,6 +259,11 @@ router.post('/sessions', async (req, res, next) => {
             focusSessionId: session._id,
             dedupeKey: `focus:${session._id}`
         });
+
+        await Promise.all([
+            invalidateUserFocusCache(req.user.id),
+            invalidateUserAnalyticsCache(req.user.id)
+        ]);
 
         return res.status(201).json({
             success: true,

@@ -13,6 +13,7 @@ const Task = require('../models/Task');
 const ActivityLog = require('../models/ActivityLog');
 const { verifyToken } = require('../middleware/auth');
 const { isMongoConnected } = require('../config/db');
+const { buildUserCacheKey, getJson, setJson } = require('../services/cacheService');
 
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -37,6 +38,16 @@ router.get('/', async (req, res, next) => {
 
         const startDateParam = typeof req.query.startDate === 'string' ? req.query.startDate.trim() : '';
         const endDateParam = typeof req.query.endDate === 'string' ? req.query.endDate.trim() : '';
+
+        const cacheKey = buildUserCacheKey(
+            req.user.id,
+            'analytics',
+            `${range}:${todayStr}:${startDateParam}:${endDateParam}`
+        );
+        const cachedPayload = await getJson(cacheKey);
+        if (cachedPayload) {
+            return res.json({ ...cachedPayload, cached: true });
+        }
 
         let rangeStart = null;
         let rangeEnd = null;
@@ -177,7 +188,7 @@ router.get('/', async (req, res, next) => {
             count: m.count
         }));
 
-        return res.json({
+        const payload = {
             success: true,
             range,
             summary: {
@@ -190,7 +201,10 @@ router.get('/', async (req, res, next) => {
             priorityDistribution,
             dailyTrend,
             monthlyTrend
-        });
+        };
+
+        await setJson(cacheKey, payload, 60);
+        return res.json({ ...payload, cached: false });
     } catch (error) {
         next(error);
     }

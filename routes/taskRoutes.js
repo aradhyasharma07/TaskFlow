@@ -20,6 +20,13 @@ const { validateTaskInput } = require('../middleware/validate');
 const { verifyToken } = require('../middleware/auth');
 const { isMongoConnected } = require('../config/db');
 const { recordActivity } = require('../services/activityService');
+const {
+    buildUserCacheKey,
+    getJson,
+    setJson,
+    invalidateUserTaskStatsCache,
+    invalidateUserAnalyticsCache
+} = require('../services/cacheService');
 
 const uploadDir = path.resolve(__dirname, '..', process.env.UPLOAD_DIR || 'uploads');
 
@@ -85,24 +92,75 @@ async function ensureOwnedTaskForUpload(req, res, next) {
     }
 }
 
-// ===== 1. GET ALL TASKS FOR AUTHENTICATED USER =====
+// ===== 1. GET ALL TASKS FOR AUTHENTICATED USER (Bounded, Filterable, Optional Pagination) =====
 router.get('/', async (req, res, next) => {
     try {
         if (!ensureDatabase(res)) return;
 
-        const dbTasks = await Task.find({ user: req.user.id })
+        const filter = { user: req.user.id };
+        const status = typeof req.query.status === 'string' ? req.query.status.trim() : '';
+        const priority = typeof req.query.priority === 'string' ? req.query.priority.trim() : '';
+        const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+        const sortParam = typeof req.query.sort === 'string' ? req.query.sort.trim() : 'newest';
+
+        if (status === 'completed') filter.completed = true;
+        else if (status === 'pending') filter.completed = false;
+
+        if (priority && ['low', 'medium', 'high'].includes(priority)) {
+            filter.priority = priority;
+        }
+
+        if (search) {
+            const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(escaped, 'i');
+            filter.$or = [{ title: regex }, { description: regex }];
+        }
+
+        const sortMap = {
+            newest: { createdAt: -1 },
+            oldest: { createdAt: 1 },
+            alphabetical: { title: 1 },
+            priority: { priority: 1, createdAt: -1 }
+        };
+        const sortSpec = sortMap[sortParam] || sortMap.newest;
+
+        if (req.query.page !== undefined || req.query.paginated === 'true') {
+            const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+            const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+            const skip = (page - 1) * limit;
+
+            const [items, total] = await Promise.all([
+                Task.find(filter).populate('user', 'name email').sort(sortSpec).skip(skip).limit(limit),
+                Task.countDocuments(filter)
+            ]);
+            const totalPages = Math.max(1, Math.ceil(total / limit));
+            return res.json({
+                success: true,
+                items,
+                pagination: { page, limit, total, totalPages, hasNextPage: page < totalPages, hasPrevPage: page > 1 }
+            });
+        }
+
+        const dbTasks = await Task.find(filter)
             .populate('user', 'name email')
-            .sort({ createdAt: -1 });
+            .sort(sortSpec)
+            .limit(500);
         return res.json(dbTasks);
     } catch (error) {
         next(error);
     }
 });
 
-// ===== 2. GET USER-SPECIFIC TASK STATISTICS =====
+// ===== 2. GET USER-SPECIFIC TASK STATISTICS (Redis-Cached) =====
 router.get('/stats', async (req, res, next) => {
     try {
         if (!ensureDatabase(res)) return;
+
+        const cacheKey = buildUserCacheKey(req.user.id, 'task_stats', 'summary');
+        const cached = await getJson(cacheKey);
+        if (cached) {
+            return res.json({ success: true, cached: true, stats: cached });
+        }
 
         const userObjectId = new mongoose.Types.ObjectId(req.user.id);
         const [total, completed] = await Promise.all([
@@ -111,11 +169,10 @@ router.get('/stats', async (req, res, next) => {
         ]);
         const pending = total - completed;
         const percentage = total === 0 ? 0 : Math.round((completed / total) * 100);
+        const stats = { total, completed, pending, percentage };
 
-        return res.json({
-            success: true,
-            stats: { total, completed, pending, percentage }
-        });
+        await setJson(cacheKey, stats, 60);
+        return res.json({ success: true, cached: false, stats });
     } catch (error) {
         next(error);
     }
@@ -153,11 +210,11 @@ router.post('/', validateTaskInput, async (req, res, next) => {
         });
 
         const savedTask = await newTask.save();
-        await recordActivity({
-            userId: req.user.id,
-            action: 'task_created',
-            task: savedTask
-        });
+        await Promise.all([
+            recordActivity({ userId: req.user.id, action: 'task_created', task: savedTask }),
+            invalidateUserTaskStatsCache(req.user.id),
+            invalidateUserAnalyticsCache(req.user.id)
+        ]);
         return res.status(201).json(savedTask);
     } catch (error) {
         next(error);
@@ -206,6 +263,11 @@ router.put('/:id', validateTaskInput, async (req, res, next) => {
             await recordActivity({ userId: req.user.id, action: 'task_updated', task: updatedTask });
         }
 
+        await Promise.all([
+            invalidateUserTaskStatsCache(req.user.id),
+            invalidateUserAnalyticsCache(req.user.id)
+        ]);
+
         return res.json(updatedTask);
     } catch (error) {
         next(error);
@@ -228,6 +290,10 @@ router.delete('/:id', async (req, res, next) => {
             task
         });
         await task.deleteOne();
+        await Promise.all([
+            invalidateUserTaskStatsCache(req.user.id),
+            invalidateUserAnalyticsCache(req.user.id)
+        ]);
         return res.json({ success: true, message: 'Task deleted successfully' });
     } catch (error) {
         next(error);

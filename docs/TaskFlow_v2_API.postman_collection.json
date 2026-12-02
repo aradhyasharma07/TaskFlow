@@ -1,0 +1,123 @@
+{
+  "info": {
+    "name": "TaskFlow v2.0 API Collection",
+    "_postman_id": "taskflow-v2-api-collection",
+    "description": "Importable Postman collection for TaskFlow v2.0 (/api/v1). Set baseUrl, accessToken, and otpSessionToken in collection variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api/v1" },
+    { "key": "accessToken", "value": "YOUR_ACCESS_JWT_AFTER_OTP" },
+    { "key": "otpSessionToken", "value": "YOUR_OTP_SESSION_TOKEN" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        { "name": "Liveness (/health)", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/health" } },
+        { "name": "Readiness (/ready)", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/ready" } },
+        { "name": "System Status (/status)", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/status" } }
+      ]
+    },
+    {
+      "name": "Auth & OTP",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Student Name\",\n  \"email\": \"student@university.edu\",\n  \"password\": \"StrongPassword123!\"\n}" },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"student@university.edu\",\n  \"password\": \"StrongPassword123!\"\n}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Google Sign-In",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"idToken\": \"GOOGLE_ID_TOKEN\"\n}" },
+            "url": "{{baseUrl}}/auth/google"
+          }
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"otpSessionToken\": \"{{otpSessionToken}}\",\n  \"otp\": \"123456\"\n}" },
+            "url": "{{baseUrl}}/auth/verify-otp"
+          }
+        },
+        {
+          "name": "Resend OTP",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"otpSessionToken\": \"{{otpSessionToken}}\"\n}" },
+            "url": "{{baseUrl}}/auth/resend-otp"
+          }
+        },
+        { "name": "Current Profile (/auth/me)", "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } }
+      ]
+    },
+    {
+      "name": "Tasks",
+      "item": [
+        { "name": "List Tasks", "request": { "method": "GET", "url": "{{baseUrl}}/tasks" } },
+        { "name": "Task Stats", "request": { "method": "GET", "url": "{{baseUrl}}/tasks/stats" } },
+        {
+          "name": "Create Task",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Complete Lab Assignment\",\n  \"description\": \"Submit PDF\",\n  \"priority\": \"high\",\n  \"dueDate\": \"2026-12-15\"\n}" },
+            "url": "{{baseUrl}}/tasks"
+          }
+        }
+      ]
+    },
+    {
+      "name": "History & Analytics",
+      "item": [
+        { "name": "Activity History", "request": { "method": "GET", "url": "{{baseUrl}}/history?page=1&limit=15" } },
+        { "name": "Productivity Analytics", "request": { "method": "GET", "url": "{{baseUrl}}/analytics?range=30d" } }
+      ]
+    },
+    {
+      "name": "Focus & Notifications",
+      "item": [
+        { "name": "Focus Stats", "request": { "method": "GET", "url": "{{baseUrl}}/focus/stats" } },
+        { "name": "Focus Sessions", "request": { "method": "GET", "url": "{{baseUrl}}/focus/sessions" } },
+        { "name": "Notifications", "request": { "method": "GET", "url": "{{baseUrl}}/notifications" } },
+        { "name": "Unread Count", "request": { "method": "GET", "url": "{{baseUrl}}/notifications/unread-count" } },
+        { "name": "Mark All Read", "request": { "method": "PATCH", "url": "{{baseUrl}}/notifications/read-all" } }
+      ]
+    },
+    {
+      "name": "Admin (Admin Role Required)",
+      "item": [
+        { "name": "Admin Stats", "request": { "method": "GET", "url": "{{baseUrl}}/admin/stats" } },
+        { "name": "Admin List Users", "request": { "method": "GET", "url": "{{baseUrl}}/admin/users?page=1&limit=10" } }
+      ]
+    }
+  ]
+}

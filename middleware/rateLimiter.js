@@ -1,33 +1,27 @@
 // ==============================================================================
-// Phase 2A: Configurable In-Memory Rate Limiter Middleware
+// Phase 7: Redis-Backed Rate Limiter with In-Memory Fallback
 // File: middleware/rateLimiter.js
-//
-// PURPOSE:
-//   Protects authentication endpoints (/api/auth/login, /api/auth/register)
-//   against brute-force and credential-stuffing attacks without external deps.
-//   Works behind cloud reverse proxies when `app.set('trust proxy', 1)` is set.
 // ==============================================================================
 
+const { getRedisClient, isRedisConnected } = require('../config/redis');
+
 /**
- * Creates an Express rate-limiting middleware.
- * @param {Object} options
- * @param {number} [options.windowMs=900000] - Time window in ms (default: 15 min)
- * @param {number} [options.maxRequests=20] - Max requests per IP per window
- * @param {string} [options.message] - Error message on limit exceeded
+ * Creates an Express rate-limiting middleware backed by Redis when connected,
+ * with automatic fallback to an in-memory store when Redis is unavailable.
  */
 function createRateLimiter({
+    namespace = 'auth',
     windowMs = Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
     maxRequests = Number(process.env.AUTH_RATE_LIMIT_MAX) || 20,
     message = 'Too many authentication attempts. Please try again later.'
 } = {}) {
-    const store = new Map();
+    const memoryStore = new Map();
 
-    // Periodically prune expired entries to prevent unbounded memory growth
     const cleanupTimer = setInterval(() => {
         const now = Date.now();
-        for (const [key, entry] of store.entries()) {
+        for (const [key, entry] of memoryStore.entries()) {
             if (now >= entry.resetAt) {
-                store.delete(key);
+                memoryStore.delete(key);
             }
         }
     }, Math.min(windowMs, 60 * 1000));
@@ -36,38 +30,75 @@ function createRateLimiter({
         cleanupTimer.unref();
     }
 
-    function middleware(req, res, next) {
-        const key = req.ip || req.socket?.remoteAddress || 'unknown';
+    async function checkMemory(ipKey) {
         const now = Date.now();
-
-        let entry = store.get(key);
+        let entry = memoryStore.get(ipKey);
         if (!entry || now >= entry.resetAt) {
             entry = { count: 0, resetAt: now + windowMs };
-            store.set(key, entry);
+            memoryStore.set(ipKey, entry);
+        }
+        entry.count += 1;
+        return {
+            count: entry.count,
+            resetSeconds: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
+            resetEpoch: Math.ceil(entry.resetAt / 1000)
+        };
+    }
+
+    async function checkRedis(ipKey) {
+        const client = getRedisClient();
+        const redisKey = `taskflow:rl:${namespace}:${ipKey}`;
+        const windowSeconds = Math.max(1, Math.ceil(windowMs / 1000));
+
+        const count = await client.incr(redisKey);
+        if (count === 1) {
+            await client.expire(redisKey, windowSeconds);
+        }
+        let ttl = await client.ttl(redisKey);
+        if (ttl < 0) {
+            await client.expire(redisKey, windowSeconds);
+            ttl = windowSeconds;
         }
 
-        entry.count += 1;
+        return {
+            count,
+            resetSeconds: Math.max(1, ttl),
+            resetEpoch: Math.ceil(Date.now() / 1000) + Math.max(1, ttl)
+        };
+    }
 
-        const remaining = Math.max(0, maxRequests - entry.count);
-        const resetSeconds = Math.ceil((entry.resetAt - now) / 1000);
+    async function middleware(req, res, next) {
+        const ipKey = req.ip || req.socket?.remoteAddress || 'unknown';
+        let result;
 
+        try {
+            if (isRedisConnected()) {
+                result = await checkRedis(ipKey);
+            } else {
+                result = await checkMemory(ipKey);
+            }
+        } catch {
+            result = await checkMemory(ipKey);
+        }
+
+        const remaining = Math.max(0, maxRequests - result.count);
         res.setHeader('X-RateLimit-Limit', String(maxRequests));
         res.setHeader('X-RateLimit-Remaining', String(remaining));
-        res.setHeader('X-RateLimit-Reset', String(Math.ceil(entry.resetAt / 1000)));
+        res.setHeader('X-RateLimit-Reset', String(result.resetEpoch));
 
-        if (entry.count > maxRequests) {
-            res.setHeader('Retry-After', String(Math.max(1, resetSeconds)));
+        if (result.count > maxRequests) {
+            res.setHeader('Retry-After', String(result.resetSeconds));
             return res.status(429).json({
                 success: false,
                 error: message,
-                retryAfterSeconds: Math.max(1, resetSeconds)
+                retryAfterSeconds: result.resetSeconds
             });
         }
 
         next();
     }
 
-    middleware.reset = () => store.clear();
+    middleware.reset = () => memoryStore.clear();
     return middleware;
 }
 
