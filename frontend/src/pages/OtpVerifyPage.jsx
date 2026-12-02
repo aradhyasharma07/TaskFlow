@@ -1,18 +1,14 @@
 // ==============================================================================
-// Phase 2D: Six-Digit Email OTP Verification Page
+// Phase 9B.2: Premium Six-Digit Email OTP Verification Page
 // File: frontend/src/pages/OtpVerifyPage.jsx
-//
-// FEATURES:
-//   - 6-digit OTP inputs with auto-advance, backspace navigation, and paste support
-//   - Masked email display
-//   - Live expiry countdown and resend cooldown using backend-provided timings
-//   - Replaces pending otpSessionToken on resend
-//   - Clear loading and error states
 // ==============================================================================
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Clock, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import AuthLayout from '../layouts/AuthLayout';
+import { Alert, Badge } from '../components/ui';
 
 function formatCountdown(totalSeconds) {
   const safe = Math.max(0, totalSeconds);
@@ -120,6 +116,7 @@ export default function OtpVerifyPage({ darkMode, toggleTheme }) {
 
   const handleVerify = async (e) => {
     e.preventDefault();
+    if (verifying) return;
     setError('');
     setInfo('');
 
@@ -167,105 +164,105 @@ export default function OtpVerifyPage({ darkMode, toggleTheme }) {
     navigate('/login', { replace: true });
   };
 
+  const purposeLabel =
+    pendingOtp.purpose === 'register'
+      ? 'Registration'
+      : pendingOtp.purpose === 'google'
+        ? 'Google Sign-In'
+        : 'Sign-In';
+
   return (
-    <div className="auth-page">
-      {toggleTheme && (
+    <AuthLayout darkMode={darkMode} toggleTheme={toggleTheme}>
+      <div className="auth-card-header">
+        <div className="otp-header-badge">
+          <ShieldCheck size={20} aria-hidden="true" />
+        </div>
+        <h1 className="auth-heading">Verify your email</h1>
+        <p className="auth-subheading">
+          Enter the 6-digit code sent to <strong>{pendingOtp.maskedEmail}</strong>
+        </p>
+      </div>
+
+      <div className="otp-meta-row">
+        <Badge variant={isExpired ? 'danger' : 'primary'}>
+          <Clock size={12} aria-hidden="true" />
+          {isExpired ? 'Code Expired' : `Expires in ${formatCountdown(expiryRemainingSec)}`}
+        </Badge>
+        <Badge variant="neutral">{purposeLabel}</Badge>
+      </div>
+
+      {error && (
+        <Alert variant="error" className="auth-alert-gap">
+          {error}
+        </Alert>
+      )}
+      {info && (
+        <Alert variant="success" className="auth-alert-gap">
+          {info}
+        </Alert>
+      )}
+
+      <form onSubmit={handleVerify} noValidate>
+        <div className="otp-digit-grid" onPaste={handlePaste} role="group" aria-label="6-digit verification code">
+          {digits.map((digit, idx) => (
+            <input
+              key={idx}
+              ref={(el) => { inputRefs.current[idx] = el; }}
+              type="text"
+              inputMode="numeric"
+              autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+              maxLength={6}
+              className={`otp-digit-box ${digit ? 'filled' : ''}`}
+              value={digit}
+              onChange={(e) => handleDigitChange(idx, e.target.value)}
+              onKeyDown={(e) => handleKeyDown(idx, e)}
+              aria-label={`Digit ${idx + 1} of 6`}
+              disabled={verifying || resending}
+            />
+          ))}
+        </div>
+
+        <button
+          type="submit"
+          className="btn btn-primary auth-submit-btn"
+          disabled={verifying || resending || isExpired || otpValue.length < 6}
+        >
+          {verifying ? (
+            <>
+              <Loader2 size={16} className="ui-spinner" aria-hidden="true" />
+              Verifying Code...
+            </>
+          ) : (
+            'Verify & Open Workspace'
+          )}
+        </button>
+      </form>
+
+      <div className="otp-actions-footer">
         <button
           type="button"
-          className="auth-theme-toggle"
-          onClick={toggleTheme}
-          aria-label="Toggle Light/Dark Theme"
+          className="btn-ghost btn-sm"
+          onClick={handleResend}
+          disabled={resendCooldownSec > 0 || resending || verifying}
         >
-          {darkMode ? '☀️' : '🌙'}
+          <RefreshCw size={14} className={resending ? 'ui-spinner' : ''} aria-hidden="true" />
+          {resending
+            ? 'Sending New Code...'
+            : resendCooldownSec > 0
+              ? `Resend code in ${resendCooldownSec}s`
+              : 'Resend Verification Code'}
         </button>
-      )}
-      <div className="auth-card">
-        <div className="auth-brand">
-          <div className="auth-logo">🔐</div>
-          <h1 className="auth-title">Verify your email</h1>
-          <p className="auth-subtitle">
-            Enter the 6-digit verification code sent to <strong>{pendingOtp.maskedEmail}</strong>
-          </p>
-        </div>
 
-        <div className="otp-timers">
-          <span className={`otp-timer-badge ${isExpired ? 'otp-timer-expired' : ''}`}>
-            {isExpired ? 'Code Expired' : `Expires in ${formatCountdown(expiryRemainingSec)}`}
-          </span>
-          <span className="otp-purpose-badge">
-            {pendingOtp.purpose === 'register'
-              ? 'Registration'
-              : pendingOtp.purpose === 'google'
-                ? 'Google Sign-In'
-                : 'Sign-In'}
-          </span>
-        </div>
-
-        {error && (
-          <div className="auth-alert auth-alert-error" role="alert">
-            ⚠️ {error}
-          </div>
-        )}
-
-        {info && (
-          <div className="auth-alert auth-alert-info" role="status">
-            ℹ️ {info}
-          </div>
-        )}
-
-        <form onSubmit={handleVerify}>
-          <div className="otp-input-grid" onPaste={handlePaste}>
-            {digits.map((digit, idx) => (
-              <input
-                key={idx}
-                ref={(el) => { inputRefs.current[idx] = el; }}
-                type="text"
-                inputMode="numeric"
-                autoComplete={idx === 0 ? 'one-time-code' : 'off'}
-                maxLength={6}
-                aria-label={`OTP digit ${idx + 1}`}
-                className="otp-digit-input"
-                value={digit}
-                onChange={(e) => handleDigitChange(idx, e.target.value)}
-                onKeyDown={(e) => handleKeyDown(idx, e)}
-                disabled={verifying || resending}
-              />
-            ))}
-          </div>
-
-          <button
-            type="submit"
-            className="btn btn-primary auth-submit-btn"
-            disabled={verifying || resending || isExpired || otpValue.length !== 6}
-          >
-            {verifying ? 'Verifying Code...' : 'Verify & Continue'}
-          </button>
-        </form>
-
-        <div className="otp-actions-row">
-          <button
-            type="button"
-            className="auth-text-btn"
-            onClick={handleResend}
-            disabled={resendCooldownSec > 0 || resending || verifying}
-          >
-            {resending
-              ? 'Resending...'
-              : resendCooldownSec > 0
-                ? `Resend code in ${resendCooldownSec}s`
-                : 'Resend verification code'}
-          </button>
-
-          <button
-            type="button"
-            className="auth-text-btn"
-            onClick={handleCancel}
-            disabled={verifying || resending}
-          >
-            ← Back to Sign In
-          </button>
-        </div>
+        <button
+          type="button"
+          className="btn-ghost btn-sm"
+          onClick={handleCancel}
+          disabled={verifying || resending}
+        >
+          <ArrowLeft size={14} aria-hidden="true" />
+          Back to Sign In
+        </button>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

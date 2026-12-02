@@ -1,10 +1,21 @@
 // ==============================================================================
-// Phase 6: Focus Zone (Pomodoro Timer & Persistent Session History)
+// Phase 9B.6: Redesigned Focus Zone Page (Pomodoro Timer & Session History)
 // File: frontend/src/pages/FocusZonePage.jsx
 // ==============================================================================
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  Calendar,
+  CheckCircle2,
+  Flame,
+  Pause,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Timer
+} from 'lucide-react';
 import StatsCard from '../components/StatsCard';
+import { Alert, Badge, EmptyState, LoadingSpinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useTasks } from '../context/TaskContext';
 
@@ -52,7 +63,7 @@ export default function FocusZonePage() {
     return {
       mode: 'focus',
       durationMinutes: 25,
-      status: 'idle', // 'idle' | 'running' | 'paused'
+      status: 'idle',
       endTimeMs: null,
       remainingMs: 25 * 60 * 1000,
       startedAtIso: null,
@@ -79,7 +90,6 @@ export default function FocusZonePage() {
 
   const completingRef = useRef(false);
 
-  // Persist timer state across navigation and browser refresh
   useEffect(() => {
     if (!storageKey) return;
     localStorage.setItem(storageKey, JSON.stringify(timerState));
@@ -166,7 +176,6 @@ export default function FocusZonePage() {
     [token, logout, showToast, fetchFocusData]
   );
 
-  // Tick every 500ms while running and trigger completion when timestamp elapses
   useEffect(() => {
     if (timerState.status !== 'running' || !timerState.endTimeMs) return;
 
@@ -187,6 +196,12 @@ export default function FocusZonePage() {
     timerState.status === 'running' && timerState.endTimeMs
       ? Math.max(0, timerState.endTimeMs - nowMs)
       : timerState.remainingMs;
+
+  const totalMs = Math.max(1000, timerState.durationMinutes * 60 * 1000);
+  const elapsedFraction = Math.min(1, Math.max(0, (totalMs - remainingMs) / totalMs));
+  const ringRadius = 86;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - elapsedFraction);
 
   const handleSelectMode = (preset) => {
     if (timerState.status === 'running') return;
@@ -250,28 +265,49 @@ export default function FocusZonePage() {
   };
 
   const pendingTasks = tasks.filter((t) => !t.completed);
+  const modeLabel = PRESETS.find((p) => p.id === timerState.mode)?.label || 'Focus';
 
   return (
-    <div className="page-stack">
-      <section className="analytics-stats-grid">
-        <StatsCard icon="⏱️" label="Today's Focus" value={`${stats.todayMinutes}m`} type="total" />
-        <StatsCard icon="✓" label="Completed Sessions" value={stats.completedSessions} type="completed" />
-        <StatsCard icon="📅" label="Weekly Focus" value={`${stats.weeklyMinutes}m`} type="percentage" />
-        <StatsCard icon="🔥" label="Total Focus Time" value={`${stats.totalMinutes}m`} type="pending" />
+    <div className="dashboard-stack">
+      <section className="analytics-stats-grid" aria-label="Focus Statistics">
+        <StatsCard icon={Timer} label="Today's Focus" value={`${stats.todayMinutes}m`} type="total" />
+        <StatsCard icon={CheckCircle2} label="Completed Sessions" value={stats.completedSessions} type="completed" />
+        <StatsCard icon={Calendar} label="Weekly Focus" value={`${stats.weeklyMinutes}m`} type="percentage" />
+        <StatsCard icon={Flame} label="Total Focus Time" value={`${stats.totalMinutes}m`} type="pending" />
       </section>
 
       <div className="dashboard-two-col">
         {/* Pomodoro Timer Card */}
-        <section className="card focus-timer-card">
-          <h2 className="section-title">Pomodoro Timer</h2>
+        <section className="panel-card focus-timer-card">
+          <div className="card-header-row" style={{ marginBottom: '1rem' }}>
+            <div>
+              <h2 className="dashboard-section-title">Pomodoro Timer</h2>
+              <p className="dashboard-section-sub">Timestamp-backed across page reloads</p>
+            </div>
+            <Badge
+              variant={
+                timerState.status === 'running'
+                  ? 'success'
+                  : timerState.status === 'paused'
+                    ? 'warning'
+                    : 'primary'
+              }
+            >
+              {timerState.status === 'running'
+                ? 'Running'
+                : timerState.status === 'paused'
+                  ? 'Paused'
+                  : modeLabel}
+            </Badge>
+          </div>
 
-          <div className="focus-presets-row">
+          <div className="focus-presets-row" role="group" aria-label="Timer modes">
             {PRESETS.map((preset) => (
               <button
                 key={preset.id}
                 type="button"
                 disabled={timerState.status === 'running'}
-                className={`theme-option-btn ${timerState.mode === preset.id ? 'active' : ''}`}
+                className={`btn btn-sm ${timerState.mode === preset.id ? 'btn-primary' : 'btn-secondary'}`}
                 onClick={() => handleSelectMode(preset)}
               >
                 {preset.label}
@@ -280,7 +316,7 @@ export default function FocusZonePage() {
           </div>
 
           {timerState.mode === 'custom' && (
-            <div className="form-group" style={{ marginTop: '14px' }}>
+            <div className="form-group" style={{ marginTop: '14px', marginBottom: 0 }}>
               <label className="form-label" htmlFor="customFocusMins">Custom Duration (1–180 min)</label>
               <input
                 id="customFocusMins"
@@ -295,8 +331,35 @@ export default function FocusZonePage() {
             </div>
           )}
 
-          <div className="focus-clock-display" aria-live="polite">
-            {formatTimer(remainingMs)}
+          {/* Circular Progress Timer */}
+          <div className="focus-ring-wrapper" aria-live="polite">
+            <svg viewBox="0 0 200 200" className="focus-ring-svg" aria-hidden="true">
+              <circle
+                cx="100"
+                cy="100"
+                r={ringRadius}
+                fill="none"
+                stroke="var(--color-bg-tertiary)"
+                strokeWidth="10"
+              />
+              <circle
+                cx="100"
+                cy="100"
+                r={ringRadius}
+                fill="none"
+                stroke="var(--color-primary)"
+                strokeWidth="10"
+                strokeLinecap="round"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringOffset}
+                transform="rotate(-90 100 100)"
+                style={{ transition: 'stroke-dashoffset 250ms linear' }}
+              />
+            </svg>
+            <div className="focus-ring-center">
+              <span className="focus-ring-time">{formatTimer(remainingMs)}</span>
+              <span className="focus-ring-mode">{modeLabel}</span>
+            </div>
           </div>
 
           <div className="form-group">
@@ -320,11 +383,13 @@ export default function FocusZonePage() {
           <div className="focus-controls-row">
             {timerState.status !== 'running' ? (
               <button type="button" className="btn btn-primary" onClick={handleStartOrResume}>
-                {timerState.status === 'paused' ? '▶ Resume' : '▶ Start Session'}
+                <Play size={16} aria-hidden="true" />
+                {timerState.status === 'paused' ? 'Resume' : 'Start Session'}
               </button>
             ) : (
               <button type="button" className="btn btn-secondary" onClick={handlePause}>
-                ⏸ Pause
+                <Pause size={16} aria-hidden="true" />
+                Pause
               </button>
             )}
             <button
@@ -333,43 +398,42 @@ export default function FocusZonePage() {
               onClick={handleReset}
               disabled={timerState.status === 'idle' && remainingMs === timerState.durationMinutes * 60 * 1000}
             >
-              ↺ Reset
+              <RotateCcw size={16} aria-hidden="true" />
+              Reset
             </button>
           </div>
         </section>
 
         {/* Recent Session History */}
-        <section className="card">
-          <div className="card-header-row" style={{ marginBottom: '14px' }}>
-            <h2 className="section-title" style={{ margin: 0 }}>Recent Sessions</h2>
+        <section className="panel-card">
+          <div className="card-header-row" style={{ marginBottom: '1rem' }}>
+            <h2 className="dashboard-section-title">Recent Sessions</h2>
             <button
               type="button"
-              className="btn btn-secondary"
-              style={{ padding: '6px 12px', fontSize: '0.85rem' }}
+              className="btn btn-secondary btn-sm"
               onClick={fetchFocusData}
+              disabled={loadingHistory}
             >
-              ↻ Refresh
+              <RefreshCw size={13} className={loadingHistory ? 'ui-spinner' : ''} aria-hidden="true" />
+              Refresh
             </button>
           </div>
 
-          {loadingHistory && <div className="compact-empty-state">⏳ Loading session history...</div>}
-
-          {historyError && (
-            <div className="auth-alert auth-alert-error">⚠️ {historyError}</div>
-          )}
-
-          {!loadingHistory && !historyError && sessions.length === 0 && (
-            <div className="compact-empty-state">
-              <p>No completed focus sessions yet.</p>
-              <p style={{ fontSize: '0.85rem' }}>Start a timer to record your first session.</p>
-            </div>
-          )}
-
-          {!loadingHistory && !historyError && sessions.length > 0 && (
+          {loadingHistory ? (
+            <LoadingSpinner label="Loading session history..." />
+          ) : historyError ? (
+            <Alert variant="error">{historyError}</Alert>
+          ) : sessions.length === 0 ? (
+            <EmptyState
+              icon={Timer}
+              title="No completed sessions yet"
+              description="Start a Pomodoro focus or break session to record your study history."
+            />
+          ) : (
             <ul className="compact-task-list">
               {sessions.map((s) => (
                 <li key={s._id} className="compact-task-item">
-                  <div>
+                  <div className="compact-task-info">
                     <p className="compact-task-title">
                       {s.mode === 'short_break'
                         ? 'Short Break'
@@ -381,7 +445,7 @@ export default function FocusZonePage() {
                       ({s.durationMinutes}m)
                     </p>
                     <span className="compact-task-meta">
-                      {s.taskTitle ? `Task: ${s.taskTitle} • ` : ''}
+                      {s.taskTitle ? `Task: ${s.taskTitle} · ` : ''}
                       {new Date(s.completedAt).toLocaleString('en-US', {
                         month: 'short',
                         day: 'numeric',
@@ -390,7 +454,7 @@ export default function FocusZonePage() {
                       })}
                     </span>
                   </div>
-                  <span className="history-badge history-badge-success">Completed</span>
+                  <Badge variant="success">Completed</Badge>
                 </li>
               ))}
             </ul>

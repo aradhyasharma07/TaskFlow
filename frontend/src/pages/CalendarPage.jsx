@@ -1,11 +1,21 @@
 // ==============================================================================
-// Phase 5: Academic Calendar Page (Monthly & Weekly Views)
+// Phase 9B.5: Redesigned Academic Calendar Page (Monthly & Weekly Views)
 // File: frontend/src/pages/CalendarPage.jsx
 // ==============================================================================
 
 import React, { useState, useMemo } from 'react';
+import {
+  Calendar as CalendarIcon,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Plus,
+  Trash2
+} from 'lucide-react';
 import { useTasks } from '../context/TaskContext';
 import TaskForm from '../components/TaskForm';
+import { Alert, Badge, EmptyState, LoadingSpinner, Modal } from '../components/ui';
 import {
   getTodayKey,
   parseLocalDateKey,
@@ -24,8 +34,10 @@ export default function CalendarPage() {
   const [viewMode, setViewMode] = useState('month'); // 'month' | 'week'
   const [cursorDate, setCursorDate] = useState(() => new Date());
   const [selectedDateKey, setSelectedDateKey] = useState(() => getTodayKey());
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const tasksByDate = useMemo(() => {
     const map = new Map();
@@ -90,22 +102,45 @@ export default function CalendarPage() {
     );
     if (saved) {
       setEditingTask(null);
-      setShowCreateForm(false);
+      setFormOpen(false);
+      return true;
+    }
+    return false;
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteTask(deleteTarget.id);
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
   return (
-    <div className="page-stack">
-      <section className="card calendar-toolbar">
+    <div className="dashboard-stack">
+      <section className="panel-card calendar-toolbar">
         <div className="calendar-nav-group">
-          <button type="button" className="btn btn-secondary calendar-nav-btn" onClick={() => handleNavigate(-1)}>
-            ← Prev
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={() => handleNavigate(-1)}
+            aria-label={viewMode === 'month' ? 'Previous month' : 'Previous week'}
+          >
+            <ChevronLeft size={16} />
           </button>
-          <button type="button" className="btn btn-secondary calendar-nav-btn" onClick={handleToday}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleToday}>
             Today
           </button>
-          <button type="button" className="btn btn-secondary calendar-nav-btn" onClick={() => handleNavigate(1)}>
-            Next →
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={() => handleNavigate(1)}
+            aria-label={viewMode === 'month' ? 'Next month' : 'Next week'}
+          >
+            <ChevronRight size={16} />
           </button>
           <h2 className="calendar-period-title">{headerLabel}</h2>
         </div>
@@ -113,14 +148,14 @@ export default function CalendarPage() {
         <div className="calendar-view-toggle" role="group" aria-label="Calendar view mode">
           <button
             type="button"
-            className={`theme-option-btn ${viewMode === 'month' ? 'active' : ''}`}
+            className={`btn btn-sm ${viewMode === 'month' ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => setViewMode('month')}
           >
             Month
           </button>
           <button
             type="button"
-            className={`theme-option-btn ${viewMode === 'week' ? 'active' : ''}`}
+            className={`btn btn-sm ${viewMode === 'week' ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => setViewMode('week')}
           >
             Week
@@ -129,16 +164,18 @@ export default function CalendarPage() {
       </section>
 
       {error && (
-        <div className="auth-alert auth-alert-error" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>⚠️ {error}</span>
-          <button type="button" className="btn btn-primary" style={{ padding: '6px 12px', fontSize: '0.85rem' }} onClick={fetchTasks}>
-            Retry
-          </button>
-        </div>
+        <Alert variant="error">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <span>{error}</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={fetchTasks}>
+              Retry
+            </button>
+          </div>
+        </Alert>
       )}
 
       <div className="calendar-layout">
-        <section className="card calendar-grid-card">
+        <section className="panel-card calendar-grid-card">
           <div className="calendar-weekdays">
             {WEEKDAY_NAMES.map((day) => (
               <div key={day} className="calendar-weekday-cell">{day}</div>
@@ -146,7 +183,7 @@ export default function CalendarPage() {
           </div>
 
           {loading ? (
-            <div className="empty-state-box">⏳ Loading calendar deadlines...</div>
+            <LoadingSpinner label="Loading calendar deadlines..." />
           ) : (
             <div className={`calendar-cells-grid ${viewMode === 'week' ? 'week-mode' : ''}`}>
               {calendarDays.map((day) => {
@@ -167,9 +204,12 @@ export default function CalendarPage() {
                       isSelected ? 'is-selected' : '',
                       hasOverdue ? 'has-overdue' : ''
                     ].filter(Boolean).join(' ')}
+                    aria-label={`${formatDisplayDate(day.key)}, ${dayTasks.length} tasks`}
                   >
                     <div className="calendar-day-header">
-                      <span className="calendar-day-number">{day.date.getDate()}</span>
+                      <span className={`calendar-day-number ${isToday ? 'today-dot' : ''}`}>
+                        {day.date.getDate()}
+                      </span>
                       {dayTasks.length > 0 && (
                         <span className="calendar-day-count">{dayTasks.length}</span>
                       )}
@@ -187,7 +227,6 @@ export default function CalendarPage() {
                           ].filter(Boolean).join(' ')}
                           title={t.title}
                         >
-                          {t.completed ? '✓ ' : ''}
                           {t.title}
                         </span>
                       ))}
@@ -204,10 +243,10 @@ export default function CalendarPage() {
           )}
         </section>
 
-        <aside className="card calendar-details-panel">
-          <div className="card-header-row">
+        <aside className="panel-card calendar-details-panel">
+          <div className="card-header-row" style={{ marginBottom: '1rem' }}>
             <div>
-              <h3 className="section-title" style={{ margin: 0 }}>
+              <h3 className="dashboard-section-title">
                 {formatDisplayDate(selectedDateKey)}
               </h3>
               <span className="compact-task-meta">
@@ -216,21 +255,35 @@ export default function CalendarPage() {
             </div>
             <button
               type="button"
-              className="btn btn-primary"
-              style={{ padding: '8px 12px', fontSize: '0.85rem' }}
+              className="btn btn-primary btn-sm"
               onClick={() => {
                 setEditingTask(null);
-                setShowCreateForm((prev) => !prev);
+                setFormOpen(true);
               }}
             >
-              {showCreateForm ? 'Close' : '+ Add Task'}
+              <Plus size={14} aria-hidden="true" />
+              Add Task
             </button>
           </div>
 
           {selectedDayTasks.length === 0 ? (
-            <div className="compact-empty-state">
-              <p>No tasks due on {formatDisplayDate(selectedDateKey)}.</p>
-            </div>
+            <EmptyState
+              icon={CalendarIcon}
+              title="No tasks on this date"
+              description={`No deadlines scheduled for ${formatDisplayDate(selectedDateKey)}.`}
+              action={
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setEditingTask(null);
+                    setFormOpen(true);
+                  }}
+                >
+                  <Plus size={14} aria-hidden="true" /> Schedule Task
+                </button>
+              }
+            />
           ) : (
             <ul className="compact-task-list">
               {selectedDayTasks.map((task) => {
@@ -244,9 +297,9 @@ export default function CalendarPage() {
                         onClick={() => toggleComplete(task.id, !task.completed)}
                         aria-label={task.completed ? 'Mark pending' : 'Mark complete'}
                       >
-                        {task.completed ? '✓' : ''}
+                        {task.completed && <Check size={13} strokeWidth={2.8} />}
                       </button>
-                      <div>
+                      <div className="compact-task-info">
                         <p className={`compact-task-title ${task.completed ? 'completed' : ''}`}>
                           {task.title}
                         </p>
@@ -254,27 +307,31 @@ export default function CalendarPage() {
                           <span className={`priority-badge priority-${task.priority || 'medium'}`}>
                             {(task.priority || 'medium').toUpperCase()}
                           </span>
-                          {overdue && <span className="overdue-badge">OVERDUE</span>}
+                          {overdue && <Badge variant="danger">Overdue</Badge>}
                         </div>
                       </div>
                     </div>
                     <div className="calendar-detail-actions">
                       <button
                         type="button"
-                        className="btn-edit"
+                        className="btn-icon"
                         onClick={() => {
-                          setShowCreateForm(false);
                           setEditingTask(task);
+                          setFormOpen(true);
                         }}
+                        aria-label={`Edit "${task.title}"`}
+                        title="Edit task"
                       >
-                        Edit
+                        <Pencil size={14} />
                       </button>
                       <button
                         type="button"
-                        className="btn-delete"
-                        onClick={() => deleteTask(task.id)}
+                        className="btn-icon task-delete-icon-btn"
+                        onClick={() => setDeleteTarget(task)}
+                        aria-label={`Delete "${task.title}"`}
+                        title="Delete task"
                       >
-                        Delete
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   </li>
@@ -285,16 +342,39 @@ export default function CalendarPage() {
         </aside>
       </div>
 
-      {(showCreateForm || editingTask) && (
+      <Modal
+        open={formOpen}
+        onClose={() => { setFormOpen(false); setEditingTask(null); }}
+        title={editingTask ? 'Edit Scheduled Task' : `New Task for ${formatDisplayDate(selectedDateKey)}`}
+      >
         <TaskForm
+          inModal
           onSaveTask={handleSaveCalendarTask}
           editingTask={editingTask || { title: '', description: '', priority: 'medium', dueDate: selectedDateKey }}
           onCancelEdit={() => {
             setEditingTask(null);
-            setShowCreateForm(false);
+            setFormOpen(false);
           }}
         />
-      )}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Delete Task"
+      >
+        <p className="dashboard-section-sub" style={{ marginBottom: '1.25rem' }}>
+          Delete <strong>{deleteTarget?.title}</strong>? This action cannot be undone.
+        </p>
+        <div className="task-form-actions">
+          <button type="button" className="btn btn-secondary" onClick={() => setDeleteTarget(null)} disabled={deleting}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-danger" onClick={handleConfirmDelete} disabled={deleting}>
+            {deleting ? 'Deleting...' : 'Delete Task'}
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

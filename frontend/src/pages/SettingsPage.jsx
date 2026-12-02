@@ -1,9 +1,11 @@
 // ==============================================================================
-// Phase 4: Account & Theme Settings Page
+// Phase 9B.7: Redesigned Account & Theme Settings Page
 // File: frontend/src/pages/SettingsPage.jsx
 // ==============================================================================
 
 import React from 'react';
+import { LogOut, Moon, ShieldCheck, Sun, User } from 'lucide-react';
+import { Badge } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useTasks } from '../context/TaskContext';
 
@@ -17,9 +19,25 @@ export default function SettingsPage({ darkMode, setThemeMode }) {
   };
 
   return (
-    <div className="page-stack">
-      <section className="card">
-        <h2 className="section-title">Account Information</h2>
+    <div className="dashboard-stack">
+      <section className="dashboard-header-bar">
+        <div>
+          <h2 className="dashboard-welcome-title">Settings</h2>
+          <p className="dashboard-welcome-subtitle">
+            View your verified account details and customize your workspace appearance.
+          </p>
+        </div>
+      </section>
+
+      <section className="panel-card">
+        <div className="card-header-row" style={{ marginBottom: '1.1rem' }}>
+          <div className="dashboard-card-title-group">
+            <User size={17} className="dashboard-card-icon" aria-hidden="true" />
+            <h3 className="dashboard-section-title">Account &amp; Profile</h3>
+          </div>
+          <Badge variant="neutral">Read-Only</Badge>
+        </div>
+
         <div className="settings-profile-row">
           {user?.avatar ? (
             <img
@@ -52,38 +70,51 @@ export default function SettingsPage({ darkMode, setThemeMode }) {
               {user?.role || 'student'}
             </span>
           </div>
+          <div className="settings-detail-item">
+            <span className="settings-detail-label">Security Verification</span>
+            <span className="settings-detail-value" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <ShieldCheck size={15} style={{ color: 'var(--color-success)' }} aria-hidden="true" />
+              Mandatory Email OTP Active
+            </span>
+          </div>
         </div>
       </section>
 
-      <section className="card">
-        <h2 className="section-title">Appearance</h2>
+      <section className="panel-card">
+        <div className="card-header-row" style={{ marginBottom: '0.5rem' }}>
+          <h3 className="dashboard-section-title">Appearance</h3>
+          <Badge variant="primary">{darkMode ? 'Dark Mode' : 'Light Mode'}</Badge>
+        </div>
         <p className="settings-helper">
           Choose how TaskFlow looks on this device. Your preference is saved automatically.
         </p>
         <div className="theme-selector-row">
           <button
             type="button"
-            className={`theme-option-btn ${!darkMode ? 'active' : ''}`}
+            className={`btn ${!darkMode ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => setThemeMode(false)}
           >
-            ☀️ Light Theme
+            <Sun size={16} aria-hidden="true" />
+            Light Theme
           </button>
           <button
             type="button"
-            className={`theme-option-btn ${darkMode ? 'active' : ''}`}
+            className={`btn ${darkMode ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => setThemeMode(true)}
           >
-            🌙 Dark Theme
+            <Moon size={16} aria-hidden="true" />
+            Dark Theme
           </button>
         </div>
       </section>
 
-      <section className="card">
-        <h2 className="section-title">Session</h2>
+      <section className="panel-card">
+        <h3 className="dashboard-section-title" style={{ marginBottom: '0.5rem' }}>Session</h3>
         <p className="settings-helper">
-          Signing out clears your active session and cached task state from this browser.
+          Signing out clears your active session token and cached task state from this browser.
         </p>
-        <button type="button" className="btn btn-cancel" onClick={handleLogout}>
+        <button type="button" className="btn btn-danger" onClick={handleLogout}>
+          <LogOut size={16} aria-hidden="true" />
           Sign Out of TaskFlow
         </button>
       </section>

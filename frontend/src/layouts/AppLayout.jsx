@@ -1,38 +1,81 @@
 // ==============================================================================
-// Phase 4: Authenticated Application Layout (Sidebar, Mobile Nav, Top Header)
+// Phase 9B.3: Premium Application Shell (Grouped Dark Navy Sidebar & Topbar)
 // File: frontend/src/layouts/AppLayout.jsx
 // ==============================================================================
 
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  AlertTriangle,
+  BarChart3,
+  Bell,
+  Calendar,
+  CheckCircle2,
+  CheckSquare,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  History,
+  Info,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Moon,
+  Settings,
+  Shield,
+  Sparkles,
+  Sun,
+  Timer
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTasks } from '../context/TaskContext';
 import { useNotifications } from '../context/NotificationContext';
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: '🏠', end: true },
-  { to: '/tasks', label: 'My Tasks', icon: '📋' },
-  { to: '/calendar', label: 'Calendar', icon: '📅' },
-  { to: '/history', label: 'History', icon: '🕒' },
-  { to: '/analytics', label: 'Analytics', icon: '📊' },
-  { to: '/reports', label: 'Reports', icon: '📄' },
-  { to: '/focus', label: 'Focus Zone', icon: '⏱️' },
-  { to: '/notifications', label: 'Notifications', icon: '🔔' },
-  { to: '/assistant', label: 'AI Planner', icon: '✨' },
-  { to: '/settings', label: 'Settings', icon: '⚙️' }
+const NAV_GROUPS = [
+  {
+    label: 'Workspace',
+    items: [
+      { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+      { to: '/tasks', label: 'My Tasks', icon: CheckSquare },
+      { to: '/calendar', label: 'Calendar', icon: Calendar }
+    ]
+  },
+  {
+    label: 'Insights',
+    items: [
+      { to: '/history', label: 'History', icon: History },
+      { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+      { to: '/reports', label: 'Reports', icon: FileText }
+    ]
+  },
+  {
+    label: 'Productivity',
+    items: [
+      { to: '/focus', label: 'Focus Zone', icon: Timer },
+      { to: '/assistant', label: 'AI Planner', icon: Sparkles },
+      { to: '/notifications', label: 'Notifications', icon: Bell }
+    ]
+  },
+  {
+    label: 'System',
+    items: [
+      { to: '/settings', label: 'Settings', icon: Settings }
+    ]
+  }
 ];
 
-const ROUTE_TITLES = {
-  '/': 'Dashboard',
-  '/tasks': 'My Tasks',
-  '/calendar': 'Calendar',
-  '/history': 'Activity History',
-  '/analytics': 'Analytics',
-  '/reports': 'Task Reports & Export',
-  '/focus': 'Focus Zone',
-  '/notifications': 'Notifications',
-  '/assistant': 'AI Smart Study Planner',
-  '/settings': 'Settings'
+const ROUTE_META = {
+  '/': { group: 'Workspace', title: 'Dashboard' },
+  '/tasks': { group: 'Workspace', title: 'My Tasks' },
+  '/calendar': { group: 'Workspace', title: 'Calendar' },
+  '/history': { group: 'Insights', title: 'Activity History' },
+  '/analytics': { group: 'Insights', title: 'Analytics' },
+  '/reports': { group: 'Insights', title: 'Task Reports & Export' },
+  '/focus': { group: 'Productivity', title: 'Focus Zone' },
+  '/assistant': { group: 'Productivity', title: 'AI Smart Study Planner' },
+  '/notifications': { group: 'Productivity', title: 'Notifications' },
+  '/settings': { group: 'System', title: 'Settings' }
 };
 
 export default function AppLayout({ darkMode, toggleTheme }) {
@@ -68,7 +111,7 @@ export default function AppLayout({ darkMode, toggleTheme }) {
     logout();
   };
 
-  const pageTitle = ROUTE_TITLES[location.pathname] || 'TaskFlow';
+  const routeMeta = ROUTE_META[location.pathname] || { group: 'Workspace', title: 'TaskFlow' };
   const userInitial = (user?.name || user?.email || 'S').charAt(0).toUpperCase();
 
   return (
@@ -81,10 +124,12 @@ export default function AppLayout({ darkMode, toggleTheme }) {
         />
       )}
 
-      <aside className={`app-sidebar ${mobileNavOpen ? 'open' : ''}`} aria-label="Main Navigation">
+      <aside className={`app-sidebar app-sidebar-pro ${mobileNavOpen ? 'open' : ''}`} aria-label="Main Navigation">
         <div className="sidebar-brand">
           <div className="sidebar-brand-left">
-            <span className="sidebar-logo-icon" aria-hidden="true">📋</span>
+            <span className="sidebar-brand-mark" aria-hidden="true">
+              <CheckSquare size={18} strokeWidth={2.3} />
+            </span>
             {!sidebarCollapsed && <span className="sidebar-logo-text">TaskFlow</span>}
           </div>
           <button
@@ -94,36 +139,53 @@ export default function AppLayout({ darkMode, toggleTheme }) {
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {sidebarCollapsed ? '»' : '«'}
+            {sidebarCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
           </button>
         </div>
 
         <nav className="sidebar-nav">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
-              title={sidebarCollapsed ? item.label : undefined}
-            >
-              <span className="sidebar-link-icon" aria-hidden="true">{item.icon}</span>
-              {!sidebarCollapsed && <span className="sidebar-link-label">{item.label}</span>}
-              {item.to === '/notifications' && unreadCount > 0 && (
-                <span className="nav-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label} className="sidebar-group">
+              {!sidebarCollapsed && (
+                <p className="sidebar-group-label">{group.label}</p>
               )}
-            </NavLink>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                    title={sidebarCollapsed ? item.label : undefined}
+                  >
+                    <span className="sidebar-link-icon" aria-hidden="true">
+                      <Icon size={17} strokeWidth={1.9} />
+                    </span>
+                    {!sidebarCollapsed && <span className="sidebar-link-label">{item.label}</span>}
+                    {item.to === '/notifications' && unreadCount > 0 && (
+                      <span className="nav-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+                    )}
+                  </NavLink>
+                );
+              })}
+            </div>
           ))}
 
           {user?.role === 'admin' && (
-            <NavLink
-              to="/admin"
-              className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
-              title={sidebarCollapsed ? 'Admin Panel' : undefined}
-            >
-              <span className="sidebar-link-icon" aria-hidden="true">🛡️</span>
-              {!sidebarCollapsed && <span className="sidebar-link-label">Admin Panel</span>}
-            </NavLink>
+            <div className="sidebar-group">
+              {!sidebarCollapsed && <p className="sidebar-group-label">Administration</p>}
+              <NavLink
+                to="/admin"
+                className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                title={sidebarCollapsed ? 'Admin Panel' : undefined}
+              >
+                <span className="sidebar-link-icon" aria-hidden="true">
+                  <Shield size={17} strokeWidth={1.9} />
+                </span>
+                {!sidebarCollapsed && <span className="sidebar-link-label">Admin Panel</span>}
+              </NavLink>
+            </div>
           )}
         </nav>
 
@@ -134,14 +196,16 @@ export default function AppLayout({ darkMode, toggleTheme }) {
             onClick={handleLogout}
             title={sidebarCollapsed ? 'Logout' : undefined}
           >
-            <span className="sidebar-link-icon" aria-hidden="true">🚪</span>
+            <span className="sidebar-link-icon" aria-hidden="true">
+              <LogOut size={17} strokeWidth={1.9} />
+            </span>
             {!sidebarCollapsed && <span className="sidebar-link-label">Logout</span>}
           </button>
         </div>
       </aside>
 
       <div className="app-main-area">
-        <header className="topbar">
+        <header className="topbar topbar-pro">
           <div className="topbar-left">
             <button
               type="button"
@@ -149,20 +213,23 @@ export default function AppLayout({ darkMode, toggleTheme }) {
               onClick={() => setMobileNavOpen((prev) => !prev)}
               aria-label="Open navigation menu"
             >
-              ☰
+              <Menu size={19} />
             </button>
-            <h1 className="topbar-title">{pageTitle}</h1>
+            <div className="topbar-heading-group">
+              <span className="topbar-breadcrumb">TaskFlow / {routeMeta.group}</span>
+              <h1 className="topbar-title">{routeMeta.title}</h1>
+            </div>
           </div>
 
           <div className="topbar-right">
             <button
               type="button"
-              className="topbar-icon-btn topbar-bell-btn"
+              className="btn-icon topbar-bell-btn"
               onClick={() => navigate('/notifications')}
               aria-label={`Notifications (${unreadCount} unread)`}
               title="Notifications"
             >
-              🔔
+              <Bell size={17} />
               {unreadCount > 0 && (
                 <span className="topbar-bell-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
               )}
@@ -170,12 +237,12 @@ export default function AppLayout({ darkMode, toggleTheme }) {
 
             <button
               type="button"
-              className="topbar-icon-btn"
+              className="btn-icon"
               onClick={toggleTheme}
               aria-label="Toggle Light/Dark Theme"
               title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
-              {darkMode ? '☀️' : '🌙'}
+              {darkMode ? <Sun size={17} /> : <Moon size={17} />}
             </button>
 
             <div className="profile-menu-wrapper" ref={profileMenuRef}>
@@ -197,7 +264,7 @@ export default function AppLayout({ darkMode, toggleTheme }) {
                   <span className="topbar-avatar-fallback">{userInitial}</span>
                 )}
                 <span className="profile-trigger-name">{user?.name || 'Student'}</span>
-                <span className="profile-caret" aria-hidden="true">▾</span>
+                <ChevronDown size={14} className="profile-caret" aria-hidden="true" />
               </button>
 
               {profileMenuOpen && (
@@ -212,7 +279,7 @@ export default function AppLayout({ darkMode, toggleTheme }) {
                     role="menuitem"
                     onClick={() => navigate('/settings')}
                   >
-                    ⚙️ Settings
+                    <Settings size={15} aria-hidden="true" /> Settings
                   </button>
                   <button
                     type="button"
@@ -220,7 +287,7 @@ export default function AppLayout({ darkMode, toggleTheme }) {
                     role="menuitem"
                     onClick={handleLogout}
                   >
-                    🚪 Logout
+                    <LogOut size={15} aria-hidden="true" /> Logout
                   </button>
                 </div>
               )}
@@ -238,7 +305,14 @@ export default function AppLayout({ darkMode, toggleTheme }) {
           className={`toast-popup toast-${toast.type}`}
           role="status"
         >
-          {toast.type === 'success' ? '✅' : toast.type === 'error' ? '⚠️' : 'ℹ️'} {toast.message}
+          {toast.type === 'success' ? (
+            <CheckCircle2 size={16} aria-hidden="true" />
+          ) : toast.type === 'error' ? (
+            <AlertTriangle size={16} aria-hidden="true" />
+          ) : (
+            <Info size={16} aria-hidden="true" />
+          )}
+          <span>{toast.message}</span>
         </div>
       )}
     </div>

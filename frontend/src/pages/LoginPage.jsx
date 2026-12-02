@@ -1,12 +1,15 @@
 // ==============================================================================
-// Phase 2D: Student Login Page (Email/Password + Google Sign-In -> Mandatory OTP)
+// Phase 9B.2: Premium Student Login Page (Email/Password + Google -> OTP)
 // File: frontend/src/pages/LoginPage.jsx
 // ==============================================================================
 
 import React, { useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import AuthLayout from '../layouts/AuthLayout';
 import GoogleSignInButton from '../components/GoogleSignInButton';
+import { Alert } from '../components/ui';
 
 export default function LoginPage({ darkMode, toggleTheme }) {
   const { startLogin, startGoogleLogin } = useAuth();
@@ -14,11 +17,13 @@ export default function LoginPage({ darkMode, toggleTheme }) {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
 
     if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) {
@@ -62,81 +67,95 @@ export default function LoginPage({ darkMode, toggleTheme }) {
   }, []);
 
   return (
-    <div className="auth-page">
-      {toggleTheme && (
-        <button
-          type="button"
-          className="auth-theme-toggle"
-          onClick={toggleTheme}
-          aria-label="Toggle Light/Dark Theme"
-        >
-          {darkMode ? '☀️' : '🌙'}
-        </button>
+    <AuthLayout darkMode={darkMode} toggleTheme={toggleTheme}>
+      <div className="auth-card-header">
+        <h1 className="auth-heading">Welcome back</h1>
+        <p className="auth-subheading">
+          Sign in to your TaskFlow workspace. A 6-digit email OTP is required on every sign-in.
+        </p>
+      </div>
+
+      {error && (
+        <Alert variant="error" className="auth-alert-gap">
+          {error}
+        </Alert>
       )}
-      <div className="auth-card">
-        <div className="auth-brand">
-          <div className="auth-logo">📋</div>
-          <h1 className="auth-title">Welcome back to TaskFlow</h1>
-          <p className="auth-subtitle">
-            Sign in to access your student workspace. Email OTP verification is required.
-          </p>
-        </div>
 
-        {error && (
-          <div className="auth-alert auth-alert-error" role="alert">
-            ⚠️ {error}
-          </div>
-        )}
+      <div className="auth-google-section">
+        <GoogleSignInButton
+          onCredential={handleGoogleCredential}
+          onError={handleGoogleError}
+          disabled={loading}
+        />
+      </div>
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="form-group">
-            <label className="form-label" htmlFor="loginEmail">Email Address</label>
+      <div className="auth-divider">
+        <span>or continue with email</span>
+      </div>
+
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="form-group">
+          <label className="form-label" htmlFor="loginEmail">Email Address</label>
+          <div className="auth-input-wrap">
+            <Mail size={16} className="auth-input-icon" aria-hidden="true" />
             <input
               id="loginEmail"
               type="email"
-              className="form-input"
-              placeholder="student@college.edu"
+              className="form-input auth-input-with-icon"
+              placeholder="student@university.edu"
               autoComplete="email"
               value={email}
               onChange={(e) => { setEmail(e.target.value); setError(''); }}
               disabled={loading}
             />
           </div>
+        </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="loginPassword">Password</label>
+        <div className="form-group">
+          <label className="form-label" htmlFor="loginPassword">Password</label>
+          <div className="auth-input-wrap">
+            <Lock size={16} className="auth-input-icon" aria-hidden="true" />
             <input
               id="loginPassword"
-              type="password"
-              className="form-input"
+              type={showPassword ? 'text' : 'password'}
+              className="form-input auth-input-with-icon auth-input-with-toggle"
               placeholder="Enter your password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => { setPassword(e.target.value); setError(''); }}
               disabled={loading}
             />
+            <button
+              type="button"
+              className="auth-pw-toggle"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              tabIndex={-1}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
           </div>
-
-          <button type="submit" className="btn btn-primary auth-submit-btn" disabled={loading}>
-            {loading ? 'Sending Verification Code...' : 'Sign In with Email OTP'}
-          </button>
-        </form>
-
-        <div className="auth-divider">
-          <span>or continue with</span>
         </div>
 
-        <GoogleSignInButton
-          onCredential={handleGoogleCredential}
-          onError={handleGoogleError}
-          disabled={loading}
-        />
+        <button type="submit" className="btn btn-primary auth-submit-btn" disabled={loading}>
+          {loading ? (
+            <>
+              <Loader2 size={16} className="ui-spinner" aria-hidden="true" />
+              Sending Verification Code...
+            </>
+          ) : (
+            <>
+              Continue with Email OTP
+              <ArrowRight size={16} aria-hidden="true" />
+            </>
+          )}
+        </button>
+      </form>
 
-        <p className="auth-footer-text">
-          New to TaskFlow?{' '}
-          <Link to="/register" className="auth-link">Create a student account</Link>
-        </p>
-      </div>
-    </div>
+      <p className="auth-footer-text">
+        New to TaskFlow?{' '}
+        <Link to="/register" className="auth-link">Create a student account</Link>
+      </p>
+    </AuthLayout>
   );
 }

@@ -1,12 +1,27 @@
 // ==============================================================================
-// Phase 8: AI Smart Study Planner Page
+// Phase 9B.7: Redesigned AI Smart Study Planner Page
 // File: frontend/src/pages/AIPlannerPage.jsx
 // ==============================================================================
 
 import React, { useState, useEffect, useCallback } from 'react';
+import {
+  AlertTriangle,
+  BookOpen,
+  CalendarClock,
+  Clock,
+  Coffee,
+  History,
+  Hourglass,
+  Layers,
+  ListOrdered,
+  Loader2,
+  RefreshCw,
+  Sparkles
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getTodayKey } from '../utils/dateUtils';
 import StatsCard from '../components/StatsCard';
+import { Alert, Badge, EmptyState, LoadingSpinner } from '../components/ui';
 
 export default function AIPlannerPage() {
   const { token, logout } = useAuth();
@@ -35,9 +50,7 @@ export default function AIPlannerPage() {
       const data = await res.json().catch(() => ({}));
       if (res.ok && Array.isArray(data.items)) {
         setHistory(data.items);
-        if (!activePlan && data.items.length > 0) {
-          setActivePlan(data.items[0]);
-        }
+        setActivePlan((prev) => prev || (data.items.length > 0 ? data.items[0] : null));
       }
     } catch {
       // Ignore transient history error
@@ -52,6 +65,7 @@ export default function AIPlannerPage() {
 
   const handleGeneratePlan = async (e) => {
     e.preventDefault();
+    if (generating) return;
     setError('');
     setGenerating(true);
 
@@ -89,33 +103,46 @@ export default function AIPlannerPage() {
     }
   };
 
+  const isLatestPlan = Boolean(activePlan && history[0] && activePlan._id === history[0]._id);
+
   return (
-    <div className="page-stack">
-      {/* Configuration Card */}
-      <section className="card">
-        <div className="card-header-row" style={{ marginBottom: '12px' }}>
-          <div>
-            <h2 className="section-title" style={{ margin: 0 }}>✨ Smart Study Planner</h2>
-            <p className="compact-task-meta" style={{ fontSize: '0.88rem', marginTop: '4px' }}>
-              Generates a time-boxed study schedule from your pending tasks, deadlines, and completed focus history.
-            </p>
+    <div className="dashboard-stack">
+      <section className="dashboard-header-bar">
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <h2 className="dashboard-welcome-title">AI Smart Study Planner</h2>
+            {activePlan && (
+              <Badge
+                variant={activePlan.mode === 'ml-assisted' ? 'success' : 'info'}
+                title={`Model: ${activePlan.modelVersion}`}
+              >
+                {activePlan.mode === 'ml-assisted'
+                  ? `ML-Assisted (${activePlan.trainingSamples} samples)`
+                  : `Heuristic Mode (${activePlan.trainingSamples}/5 ML samples)`}
+              </Badge>
+            )}
           </div>
+          <p className="dashboard-welcome-subtitle">
+            Prioritizes your pending tasks by deadline urgency, priority, and completed focus history to build a time-boxed schedule.
+          </p>
+        </div>
+      </section>
+
+      {/* Configuration Panel */}
+      <section className="panel-card">
+        <div className="card-header-row" style={{ marginBottom: '1rem' }}>
+          <h3 className="dashboard-section-title">Planner Configuration</h3>
           {activePlan && (
-            <span
-              className={`history-badge ${activePlan.mode === 'ml-assisted' ? 'history-badge-success' : 'history-badge-info'}`}
-              title={`Model: ${activePlan.modelVersion}`}
-            >
-              {activePlan.mode === 'ml-assisted'
-                ? `ML-Assisted (${activePlan.trainingSamples} samples)`
-                : `Heuristic Mode (${activePlan.trainingSamples}/5 ML samples)`}
-            </span>
+            <Badge variant={isLatestPlan ? 'primary' : 'neutral'}>
+              {isLatestPlan ? 'Latest Plan' : 'Saved Historical Plan'}
+            </Badge>
           )}
         </div>
 
         {error && (
-          <div className="auth-alert auth-alert-error" role="alert">
-            ⚠️ {error}
-          </div>
+          <Alert variant="error" className="auth-alert-gap">
+            {error}
+          </Alert>
         )}
 
         <form onSubmit={handleGeneratePlan}>
@@ -163,42 +190,56 @@ export default function AIPlannerPage() {
             </div>
           </div>
 
-          <div style={{ marginTop: '16px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{ marginTop: '1rem' }}>
             <button type="submit" className="btn btn-primary" disabled={generating}>
-              {generating ? 'Generating Smart Plan...' : '✨ Generate Smart Study Plan'}
+              {generating ? (
+                <>
+                  <Loader2 size={16} className="ui-spinner" aria-hidden="true" />
+                  Generating Smart Plan...
+                </>
+              ) : (
+                <>
+                  <Sparkles size={16} aria-hidden="true" />
+                  Generate Smart Study Plan
+                </>
+              )}
             </button>
           </div>
         </form>
       </section>
 
-      {/* Active Plan Display */}
       {!activePlan && !loadingHistory && (
-        <section className="card empty-state-box">
-          <span style={{ fontSize: '2.4rem' }} aria-hidden="true">🧠</span>
-          <h3 style={{ marginTop: '8px' }}>No study plan generated yet</h3>
-          <p>Select your available study time above and click Generate Smart Study Plan.</p>
+        <section className="panel-card">
+          <EmptyState
+            icon={Sparkles}
+            title="No study plan generated yet"
+            description="Enter your available study time above and generate a personalized study schedule from your tasks."
+          />
         </section>
       )}
 
       {activePlan && (
         <>
-          <section className="analytics-stats-grid">
-            <StatsCard icon="⏱️" label="Planned Time" value={`${activePlan.totalPlannedMinutes}m`} type="total" />
-            <StatsCard icon="📚" label="Study Time" value={`${activePlan.totalStudyMinutes}m`} type="completed" />
-            <StatsCard icon="☕" label="Breaks" value={`${activePlan.totalBreakMinutes}m`} type="percentage" />
-            <StatsCard icon="📦" label="Total Workload" value={`${activePlan.totalEstimatedWorkloadMinutes}m`} type="pending" />
-            <StatsCard icon="⏳" label="Unscheduled" value={`${activePlan.unscheduledMinutes}m`} type="overdue" />
+          <section className="analytics-stats-grid" aria-label="Study Plan Summary">
+            <StatsCard icon={Clock} label="Planned Time" value={`${activePlan.totalPlannedMinutes}m`} type="total" />
+            <StatsCard icon={BookOpen} label="Study Time" value={`${activePlan.totalStudyMinutes}m`} type="completed" />
+            <StatsCard icon={Coffee} label="Breaks" value={`${activePlan.totalBreakMinutes}m`} type="percentage" />
+            <StatsCard icon={Layers} label="Total Workload" value={`${activePlan.totalEstimatedWorkloadMinutes}m`} type="pending" />
+            <StatsCard icon={Hourglass} label="Unscheduled" value={`${activePlan.unscheduledMinutes}m`} type="overdue" />
           </section>
 
           {Array.isArray(activePlan.warnings) && activePlan.warnings.length > 0 && (
-            <section className="card ai-warnings-card">
-              <h3 className="section-title" style={{ marginBottom: '10px' }}>⚠️ Deadline Risk Warnings</h3>
+            <section className="panel-card ai-warnings-card">
+              <div className="dashboard-card-title-group" style={{ marginBottom: '0.75rem' }}>
+                <AlertTriangle size={17} style={{ color: 'var(--color-danger)' }} aria-hidden="true" />
+                <h3 className="dashboard-section-title">Deadline Risk Warnings</h3>
+              </div>
               <ul className="compact-task-list">
                 {activePlan.warnings.map((w, i) => (
                   <li key={`${w.task_id}-${i}`} className="ai-warning-item">
-                    <span className={`history-badge ${w.level === 'critical' ? 'history-badge-danger' : 'history-badge-warning'}`}>
+                    <Badge variant={w.level === 'critical' ? 'danger' : 'warning'}>
                       {w.level === 'critical' ? 'CRITICAL' : 'HIGH RISK'}
-                    </span>
+                    </Badge>
                     <span>{w.message}</span>
                   </li>
                 ))}
@@ -208,60 +249,77 @@ export default function AIPlannerPage() {
 
           <div className="dashboard-two-col">
             {/* Schedule Timeline */}
-            <section className="card">
-              <h3 className="section-title">🗓️ Personalized Schedule Timeline</h3>
+            <section className="panel-card">
+              <div className="dashboard-card-title-group" style={{ marginBottom: '1rem' }}>
+                <CalendarClock size={17} className="dashboard-card-icon" aria-hidden="true" />
+                <h3 className="dashboard-section-title">Schedule Timeline</h3>
+              </div>
+
               {activePlan.schedule.length === 0 ? (
-                <div className="compact-empty-state">
-                  No pending tasks to schedule. Add tasks in My Tasks to build a schedule.
-                </div>
+                <EmptyState
+                  icon={CalendarClock}
+                  title="No pending tasks to schedule"
+                  description="Add tasks in My Tasks to generate a study schedule."
+                />
               ) : (
                 <ul className="history-timeline">
-                  {activePlan.schedule.map((block, idx) => (
-                    <li
-                      key={`${block.type}-${idx}`}
-                      className={`history-item ${block.type === 'break' ? 'ai-break-block' : ''}`}
-                    >
-                      <div className="history-item-icon" aria-hidden="true">
-                        {block.type === 'break' ? '☕' : '📘'}
-                      </div>
-                      <div className="history-item-body">
-                        <div className="history-item-top">
-                          <span className={`history-badge ${block.type === 'break' ? 'history-badge-neutral' : 'history-badge-info'}`}>
-                            {block.start_minute}m – {block.end_minute}m ({block.duration_minutes}m)
-                          </span>
-                          {block.priority && (
-                            <span className={`priority-badge priority-${block.priority}`}>
-                              {block.priority.toUpperCase()}
-                            </span>
-                          )}
+                  {activePlan.schedule.map((block, idx) => {
+                    const isBreak = block.type === 'break';
+                    return (
+                      <li
+                        key={`${block.type}-${idx}`}
+                        className={`history-item ${isBreak ? 'ai-break-block' : ''}`}
+                      >
+                        <div className="history-item-icon" aria-hidden="true">
+                          {isBreak ? <Coffee size={16} /> : <BookOpen size={16} />}
                         </div>
-                        <p className="history-title">{block.title}</p>
-                        <p className="compact-task-meta" style={{ marginTop: '4px' }}>
-                          {block.explanation}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
+                        <div className="history-item-body">
+                          <div className="history-item-top">
+                            <Badge variant={isBreak ? 'neutral' : 'info'}>
+                              {block.start_minute}m – {block.end_minute}m ({block.duration_minutes}m)
+                            </Badge>
+                            {block.priority && (
+                              <span className={`priority-badge priority-${block.priority}`}>
+                                {block.priority.toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                          <p className="history-title">{block.title}</p>
+                          <p className="compact-task-meta" style={{ marginTop: '4px' }}>
+                            {block.explanation}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
 
             {/* Ranked Task Order & Unscheduled */}
-            <div className="page-stack">
-              <section className="card">
-                <h3 className="section-title">🎯 Recommended Task Order</h3>
+            <div className="dashboard-stack">
+              <section className="panel-card">
+                <div className="dashboard-card-title-group" style={{ marginBottom: '1rem' }}>
+                  <ListOrdered size={17} className="dashboard-card-icon" aria-hidden="true" />
+                  <h3 className="dashboard-section-title">Recommended Task Order</h3>
+                </div>
+
                 {activePlan.rankedTasks.length === 0 ? (
-                  <div className="compact-empty-state">No pending tasks found.</div>
+                  <EmptyState
+                    icon={ListOrdered}
+                    title="No pending tasks"
+                    description="Create pending tasks to see AI urgency rankings."
+                  />
                 ) : (
                   <ul className="compact-task-list">
                     {activePlan.rankedTasks.map((t, idx) => (
                       <li key={t.task_id} className="compact-task-item" style={{ alignItems: 'flex-start' }}>
-                        <div>
+                        <div className="compact-task-info">
                           <p className="compact-task-title">
                             #{idx + 1} {t.title}
                           </p>
                           <p className="compact-task-meta" style={{ marginTop: '3px' }}>
-                            Est: {t.remaining_minutes}m remaining • Score: {t.priority_score}
+                            Est: {t.remaining_minutes}m remaining · Score: {t.priority_score}
                           </p>
                           <p className="compact-task-meta" style={{ marginTop: '4px' }}>
                             {t.explanation}
@@ -277,15 +335,16 @@ export default function AIPlannerPage() {
               </section>
 
               {Array.isArray(activePlan.unscheduledTasks) && activePlan.unscheduledTasks.length > 0 && (
-                <section className="card">
-                  <h3 className="section-title">⏳ Unscheduled Workload</h3>
+                <section className="panel-card">
+                  <div className="dashboard-card-title-group" style={{ marginBottom: '0.85rem' }}>
+                    <Hourglass size={16} style={{ color: 'var(--color-warning)' }} aria-hidden="true" />
+                    <h3 className="dashboard-section-title">Unscheduled Workload</h3>
+                  </div>
                   <ul className="compact-task-list">
                     {activePlan.unscheduledTasks.map((u) => (
                       <li key={u.task_id} className="compact-task-item">
                         <span className="compact-task-title">{u.title}</span>
-                        <span className="history-badge history-badge-warning">
-                          {u.unscheduled_minutes}m remaining
-                        </span>
+                        <Badge variant="warning">{u.unscheduled_minutes}m remaining</Badge>
                       </li>
                     ))}
                   </ul>
@@ -296,52 +355,66 @@ export default function AIPlannerPage() {
         </>
       )}
 
-      {/* Plan History */}
-      <section className="card">
-        <div className="card-header-row" style={{ marginBottom: '12px' }}>
-          <h3 className="section-title" style={{ margin: 0 }}>🕒 Recent Study Plans</h3>
+      {/* Saved Plan History */}
+      <section className="panel-card">
+        <div className="card-header-row" style={{ marginBottom: '1rem' }}>
+          <div className="dashboard-card-title-group">
+            <History size={16} className="dashboard-card-icon" aria-hidden="true" />
+            <h3 className="dashboard-section-title">Saved Study Plans</h3>
+          </div>
           <button
             type="button"
-            className="btn btn-secondary"
-            style={{ padding: '6px 12px', fontSize: '0.85rem' }}
+            className="btn btn-secondary btn-sm"
             onClick={fetchHistory}
+            disabled={loadingHistory}
           >
-            ↻ Refresh
+            <RefreshCw size={13} className={loadingHistory ? 'ui-spinner' : ''} aria-hidden="true" />
+            Refresh
           </button>
         </div>
 
         {loadingHistory ? (
-          <p className="muted-state-text">Loading plan history...</p>
+          <LoadingSpinner label="Loading plan history..." />
         ) : history.length === 0 ? (
-          <p className="muted-state-text">No saved study plans yet.</p>
+          <EmptyState
+            icon={History}
+            title="No saved plans yet"
+            description="Generated study plans are saved here for quick reference."
+          />
         ) : (
           <ul className="compact-task-list">
-            {history.map((h) => (
-              <li key={h._id} className="compact-task-item">
-                <div>
-                  <p className="compact-task-title">
-                    {h.totalPlannedMinutes}m planned ({h.schedule?.length || 0} blocks) —{' '}
-                    <span style={{ textTransform: 'capitalize' }}>{h.mode}</span>
-                  </p>
-                  <span className="compact-task-meta">
-                    {new Date(h.createdAt).toLocaleString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: 'numeric',
-                      minute: '2-digit'
-                    })}
-                    {' • '}Model: {h.modelVersion}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="btn-edit"
-                  onClick={() => setActivePlan(h)}
+            {history.map((h) => {
+              const isSelected = activePlan?._id === h._id;
+              return (
+                <li
+                  key={h._id}
+                  className={`compact-task-item ${isSelected ? 'ai-history-selected' : ''}`}
                 >
-                  View
-                </button>
-              </li>
-            ))}
+                  <div className="compact-task-info">
+                    <p className="compact-task-title">
+                      {h.totalPlannedMinutes}m planned ({h.schedule?.length || 0} blocks) —{' '}
+                      <span style={{ textTransform: 'capitalize' }}>{h.mode}</span>
+                    </p>
+                    <span className="compact-task-meta">
+                      {new Date(h.createdAt).toLocaleString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit'
+                      })}
+                      {' · '}Model: {h.modelVersion}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => setActivePlan(h)}
+                  >
+                    {isSelected ? 'Viewing' : 'View'}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

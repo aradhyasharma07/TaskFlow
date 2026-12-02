@@ -1,19 +1,35 @@
 // ==============================================================================
-// Phase 4: Student Productivity Dashboard Overview Page
+// Phase 9B.3: Redesigned Student Productivity Dashboard Overview
 // File: frontend/src/pages/DashboardPage.jsx
 // ==============================================================================
 
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Clock,
+  FileText,
+  ListTodo,
+  Plus,
+  Sparkles,
+  Timer,
+  TrendingUp
+} from 'lucide-react';
 import StatsCard from '../components/StatsCard';
 import StudyTip from '../components/StudyTip';
+import { Alert, Badge, EmptyState, LoadingSpinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useTasks } from '../context/TaskContext';
-import { formatDisplayDate } from '../utils/dateUtils';
+import { formatDisplayDate, getTodayKey } from '../utils/dateUtils';
 
 export default function DashboardPage() {
   const { user } = useAuth();
   const { tasks, loading, error, stats, fetchTasks, toggleComplete } = useTasks();
+
+  const todayKey = getTodayKey();
 
   const upcomingDeadlines = useMemo(() => {
     return tasks
@@ -28,140 +44,254 @@ export default function DashboardPage() {
       .slice(0, 5);
   }, [tasks]);
 
+  const todayFormatted = new Date().toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric'
+  });
+
   return (
-    <div className="page-stack">
-      {/* Welcome & Quick Actions */}
-      <section className="card dashboard-hero">
+    <div className="dashboard-stack">
+      {/* Compact Modern Welcome Bar */}
+      <section className="dashboard-header-bar">
         <div>
-          <h2 className="dashboard-hero-title">
+          <span className="dashboard-date-kicker">{todayFormatted}</span>
+          <h2 className="dashboard-welcome-title">
             Welcome back, {user?.name || 'Student'}
           </h2>
-          <p className="dashboard-hero-subtitle">
-            Here is your live task progress and upcoming academic deadlines.
+          <p className="dashboard-welcome-subtitle">
+            Track live progress, upcoming deadlines, and focus priorities.
           </p>
         </div>
-        <div className="dashboard-quick-actions">
+
+        <div className="dashboard-header-actions">
+          <Link to="/focus" className="btn btn-secondary">
+            <Timer size={16} aria-hidden="true" />
+            Focus Zone
+          </Link>
+          <Link to="/calendar" className="btn btn-secondary">
+            <Calendar size={16} aria-hidden="true" />
+            Calendar
+          </Link>
           <Link to="/tasks" className="btn btn-primary">
-            + Manage Tasks
+            <Plus size={16} aria-hidden="true" />
+            New Task
           </Link>
-          <Link to="/settings" className="btn btn-secondary">
-            ⚙️ Settings
-          </Link>
-        </div>
-      </section>
-
-      {/* Real User-Specific Stats */}
-      <section>
-        <div className="stats-grid">
-          <StatsCard icon="📋" label="Total Tasks" value={stats.total} type="total" />
-          <StatsCard icon="✓" label="Completed" value={stats.completed} type="completed" />
-          <StatsCard icon="⏳" label="Pending" value={stats.pending} type="pending" />
-          <StatsCard icon="📈" label="Completion Rate" value={`${stats.percentage}%`} type="percentage" />
-        </div>
-      </section>
-
-      {/* Completion Progress Bar */}
-      <section className="card">
-        <div className="progress-header">
-          <h3 className="section-title" style={{ margin: 0 }}>Overall Completion Progress</h3>
-          <span className="progress-percent-label">{stats.completed} of {stats.total} completed ({stats.percentage}%)</span>
-        </div>
-        <div className="progress-track" role="progressbar" aria-valuenow={stats.percentage} aria-valuemin={0} aria-valuemax={100}>
-          <div className="progress-fill" style={{ width: `${stats.percentage}%` }} />
         </div>
       </section>
 
       {/* Error State */}
       {error && (
-        <div className="auth-alert auth-alert-error" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>⚠️ {error}</span>
-          <button type="button" className="btn btn-primary" style={{ padding: '6px 12px', fontSize: '0.85rem' }} onClick={fetchTasks}>
-            Retry
-          </button>
-        </div>
+        <Alert variant="error">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <span>{error}</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={fetchTasks}>
+              Retry
+            </button>
+          </div>
+        </Alert>
       )}
 
-      {/* Upcoming Deadlines & Recent Tasks Grid */}
-      <div className="dashboard-two-col">
-        <section className="card">
-          <div className="card-header-row">
-            <h3 className="section-title" style={{ margin: 0 }}>📅 Upcoming Deadlines</h3>
-            <Link to="/tasks" className="auth-link" style={{ fontSize: '0.85rem' }}>View all →</Link>
+      {/* 4 Live Statistic Cards */}
+      <section aria-label="Task Statistics">
+        <div className="stats-grid">
+          <StatsCard icon={ListTodo} label="Total Tasks" value={stats.total} type="total" />
+          <StatsCard icon={CheckCircle2} label="Completed" value={stats.completed} type="completed" />
+          <StatsCard icon={Clock} label="Pending" value={stats.pending} type="pending" />
+          <StatsCard icon={TrendingUp} label="Completion Rate" value={`${stats.percentage}%`} type="percentage" />
+        </div>
+      </section>
+
+      {/* Completion Progress Bar */}
+      <section className="panel-card dashboard-progress-card">
+        <div className="progress-header">
+          <div>
+            <h3 className="dashboard-section-title">Overall Completion Progress</h3>
+            <p className="dashboard-section-sub">
+              {stats.completed} of {stats.total} tasks completed
+            </p>
           </div>
+          <Badge variant={stats.percentage >= 75 ? 'success' : 'primary'}>
+            {stats.percentage}%
+          </Badge>
+        </div>
+        <div
+          className="progress-track"
+          role="progressbar"
+          aria-valuenow={stats.percentage}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div className="progress-fill" style={{ width: `${stats.percentage}%` }} />
+        </div>
+      </section>
 
-          {loading ? (
-            <p className="muted-state-text">Loading deadlines...</p>
-          ) : upcomingDeadlines.length === 0 ? (
-            <div className="compact-empty-state">
-              <p>No pending tasks with due dates.</p>
-              <Link to="/tasks" className="auth-link">Add a task with a deadline</Link>
+      {/* Balanced 2-Column Workspace Grid */}
+      <div className="dashboard-main-grid">
+        <div className="dashboard-primary-col">
+          {/* Upcoming Deadlines */}
+          <section className="panel-card">
+            <div className="card-header-row">
+              <div className="dashboard-card-title-group">
+                <Calendar size={17} className="dashboard-card-icon" aria-hidden="true" />
+                <h3 className="dashboard-section-title">Upcoming Deadlines</h3>
+              </div>
+              <Link to="/tasks" className="dashboard-inline-link">
+                View all <ArrowRight size={14} aria-hidden="true" />
+              </Link>
             </div>
-          ) : (
-            <ul className="compact-task-list">
-              {upcomingDeadlines.map((task) => (
-                <li key={task.id || task._id} className="compact-task-item">
-                  <div>
-                    <p className="compact-task-title">{task.title}</p>
-                    <span className="compact-task-meta">
-                      Due {formatDisplayDate(task.dueDate)}
-                    </span>
-                  </div>
-                  <span className={`priority-badge priority-${task.priority || 'medium'}`}>
-                    {(task.priority || 'medium').toUpperCase()}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
 
-        <section className="card">
-          <div className="card-header-row">
-            <h3 className="section-title" style={{ margin: 0 }}>🕒 Recent Tasks</h3>
-            <Link to="/tasks" className="auth-link" style={{ fontSize: '0.85rem' }}>Open My Tasks →</Link>
-          </div>
-
-          {loading ? (
-            <p className="muted-state-text">Loading recent tasks...</p>
-          ) : recentTasks.length === 0 ? (
-            <div className="compact-empty-state">
-              <p>You have not created any tasks yet.</p>
-              <Link to="/tasks" className="auth-link">Create your first task</Link>
-            </div>
-          ) : (
-            <ul className="compact-task-list">
-              {recentTasks.map((task) => (
-                <li key={task.id || task._id} className="compact-task-item">
-                  <div className="recent-task-left">
-                    <button
-                      type="button"
-                      className={`quick-check-btn ${task.completed ? 'checked' : ''}`}
-                      onClick={() => toggleComplete(task.id, !task.completed)}
-                      aria-label={task.completed ? 'Mark task as pending' : 'Mark task as completed'}
-                      title={task.completed ? 'Mark pending' : 'Mark completed'}
-                    >
-                      {task.completed ? '✓' : ''}
-                    </button>
-                    <div>
-                      <p className={`compact-task-title ${task.completed ? 'completed' : ''}`}>
-                        {task.title}
-                      </p>
-                      <span className="compact-task-meta">
-                        {task.completed ? 'Completed' : 'Pending'}
+            {loading ? (
+              <LoadingSpinner label="Loading deadlines..." />
+            ) : upcomingDeadlines.length === 0 ? (
+              <EmptyState
+                icon={Calendar}
+                title="No upcoming deadlines"
+                description="Pending tasks with due dates will appear here automatically."
+                action={
+                  <Link to="/tasks" className="btn btn-secondary btn-sm">
+                    <Plus size={14} aria-hidden="true" /> Add Task with Deadline
+                  </Link>
+                }
+              />
+            ) : (
+              <ul className="compact-task-list">
+                {upcomingDeadlines.map((task) => {
+                  const isOverdue = task.dueDate && task.dueDate < todayKey;
+                  return (
+                    <li key={task.id || task._id} className="compact-task-item">
+                      <div className="compact-task-info">
+                        <p className="compact-task-title">{task.title}</p>
+                        <div className="compact-task-meta-row">
+                          <span className={`compact-task-meta ${isOverdue ? 'text-danger' : ''}`}>
+                            Due {formatDisplayDate(task.dueDate)}
+                          </span>
+                          {isOverdue && <Badge variant="danger">Overdue</Badge>}
+                        </div>
+                      </div>
+                      <span className={`priority-badge priority-${task.priority || 'medium'}`}>
+                        {(task.priority || 'medium').toUpperCase()}
                       </span>
-                    </div>
-                  </div>
-                  <span className={`priority-badge priority-${task.priority || 'medium'}`}>
-                    {(task.priority || 'medium').toUpperCase()}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
 
-      <StudyTip />
+          {/* Recent Tasks */}
+          <section className="panel-card">
+            <div className="card-header-row">
+              <div className="dashboard-card-title-group">
+                <ListTodo size={17} className="dashboard-card-icon" aria-hidden="true" />
+                <h3 className="dashboard-section-title">Recent Tasks</h3>
+              </div>
+              <Link to="/tasks" className="dashboard-inline-link">
+                Open My Tasks <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+
+            {loading ? (
+              <LoadingSpinner label="Loading recent tasks..." />
+            ) : recentTasks.length === 0 ? (
+              <EmptyState
+                icon={ListTodo}
+                title="No tasks created yet"
+                description="Create your first academic task to start tracking progress."
+                action={
+                  <Link to="/tasks" className="btn btn-primary btn-sm">
+                    <Plus size={14} aria-hidden="true" /> Create First Task
+                  </Link>
+                }
+              />
+            ) : (
+              <ul className="compact-task-list">
+                {recentTasks.map((task) => (
+                  <li key={task.id || task._id} className="compact-task-item">
+                    <div className="recent-task-left">
+                      <button
+                        type="button"
+                        className={`quick-check-btn ${task.completed ? 'checked' : ''}`}
+                        onClick={() => toggleComplete(task.id, !task.completed)}
+                        aria-label={task.completed ? 'Mark task as pending' : 'Mark task as completed'}
+                        title={task.completed ? 'Mark pending' : 'Mark completed'}
+                      >
+                        {task.completed && <Check size={13} strokeWidth={2.8} />}
+                      </button>
+                      <div className="compact-task-info">
+                        <p className={`compact-task-title ${task.completed ? 'completed' : ''}`}>
+                          {task.title}
+                        </p>
+                        <span className="compact-task-meta">
+                          {task.completed ? 'Completed' : 'Pending'}
+                        </span>
+                      </div>
+                    </div>
+                    <span className={`priority-badge priority-${task.priority || 'medium'}`}>
+                      {(task.priority || 'medium').toUpperCase()}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        {/* Right Productivity Rail */}
+        <aside className="dashboard-side-col" aria-label="Productivity Tools">
+          {/* AI Planner Quick-Access Card */}
+          <section className="panel-card dashboard-ai-card">
+            <div className="dashboard-ai-header">
+              <span className="dashboard-ai-icon" aria-hidden="true">
+                <Sparkles size={18} strokeWidth={2} />
+              </span>
+              <Badge variant="primary">Smart Study Planner</Badge>
+            </div>
+            <h3 className="dashboard-section-title" style={{ marginBottom: '0.35rem' }}>
+              AI Study Schedule
+            </h3>
+            <p className="dashboard-section-sub" style={{ marginBottom: '1rem' }}>
+              Prioritize pending deadlines and generate a balanced study &amp; break plan based on your available time.
+            </p>
+            <Link to="/assistant" className="btn btn-primary" style={{ width: '100%' }}>
+              <Sparkles size={15} aria-hidden="true" />
+              Open AI Planner
+            </Link>
+          </section>
+
+          {/* Quick Actions */}
+          <section className="panel-card">
+            <h3 className="dashboard-section-title" style={{ marginBottom: '0.75rem' }}>
+              Quick Actions
+            </h3>
+            <div className="dashboard-quick-links">
+              <Link to="/focus" className="dashboard-quick-link-item">
+                <span className="dashboard-quick-link-left">
+                  <Timer size={16} aria-hidden="true" />
+                  <span>Start Focus Session</span>
+                </span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+              <Link to="/calendar" className="dashboard-quick-link-item">
+                <span className="dashboard-quick-link-left">
+                  <Calendar size={16} aria-hidden="true" />
+                  <span>Open Academic Calendar</span>
+                </span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+              <Link to="/reports" className="dashboard-quick-link-item">
+                <span className="dashboard-quick-link-left">
+                  <FileText size={16} aria-hidden="true" />
+                  <span>Export CSV / PDF Report</span>
+                </span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          </section>
+
+          <StudyTip />
+        </aside>
+      </div>
     </div>
   );
 }

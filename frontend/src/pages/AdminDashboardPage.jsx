@@ -1,11 +1,13 @@
 // ==============================================================================
-// Phase 5B: Admin Dashboard Overview Page
+// Phase 9B.8: Redesigned Admin Dashboard Overview Page
 // File: frontend/src/pages/AdminDashboardPage.jsx
 // ==============================================================================
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { Globe, Mail, RefreshCw, Shield, UserCheck, Users, UserX } from 'lucide-react';
 import StatsCard from '../components/StatsCard';
+import { Alert, EmptyState, LoadingSpinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 
 export default function AdminDashboardPage() {
@@ -40,56 +42,85 @@ export default function AdminDashboardPage() {
     fetchStats();
   }, [fetchStats]);
 
+  const studentPct = stats?.totalUsers ? Math.round((stats.studentUsers / stats.totalUsers) * 100) : 0;
+  const adminPct = stats?.totalUsers ? Math.round((stats.adminUsers / stats.totalUsers) * 100) : 0;
+
   return (
-    <div className="page-stack">
-      <section className="card dashboard-hero">
+    <div className="dashboard-stack">
+      <section className="dashboard-header-bar">
         <div>
-          <h2 className="dashboard-hero-title">Administrator Overview</h2>
-          <p className="dashboard-hero-subtitle">
-            Monitor registered student accounts, sign-in providers, and account status across TaskFlow.
+          <h2 className="dashboard-welcome-title">Administrator Overview</h2>
+          <p className="dashboard-welcome-subtitle">
+            Monitor registered accounts, authentication providers, and active status across TaskFlow.
           </p>
         </div>
-        <div className="dashboard-quick-actions">
-          <Link to="/admin/users" className="btn btn-primary">
-            👥 Manage Users
-          </Link>
-          <button type="button" className="btn btn-secondary" onClick={fetchStats}>
-            ↻ Refresh Stats
+        <div className="dashboard-header-actions">
+          <button type="button" className="btn btn-secondary" onClick={fetchStats} disabled={loading}>
+            <RefreshCw size={15} className={loading ? 'ui-spinner' : ''} aria-hidden="true" />
+            Refresh Stats
           </button>
+          <Link to="/admin/users" className="btn btn-primary">
+            <Users size={15} aria-hidden="true" />
+            Manage Users
+          </Link>
         </div>
       </section>
 
-      {loading && <div className="card empty-state-box">⏳ Loading administrator statistics...</div>}
-
       {error && (
-        <div className="auth-alert auth-alert-error">
-          <p>⚠️ {error}</p>
-          <button type="button" className="btn btn-primary" style={{ marginTop: '8px', padding: '6px 12px', fontSize: '0.85rem' }} onClick={fetchStats}>
-            Retry
-          </button>
-        </div>
+        <Alert variant="error">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <span>{error}</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={fetchStats}>
+              Retry
+            </button>
+          </div>
+        </Alert>
       )}
 
-      {!loading && !error && stats && (
+      {loading ? (
+        <section className="panel-card">
+          <LoadingSpinner label="Loading administrator statistics..." />
+        </section>
+      ) : !error && !stats ? (
+        <section className="panel-card">
+          <EmptyState
+            icon={Shield}
+            title="No administrator statistics available"
+            description="Click Refresh Stats to query the latest user counts."
+          />
+        </section>
+      ) : !error && stats && (
         <>
-          <section className="analytics-stats-grid">
-            <StatsCard icon="👥" label="Total Users" value={stats.totalUsers} type="total" />
-            <StatsCard icon="✓" label="Active Users" value={stats.activeUsers} type="completed" />
-            <StatsCard icon="⛔" label="Inactive Users" value={stats.inactiveUsers} type="overdue" />
-            <StatsCard icon="🔵" label="Google Users" value={stats.googleUsers} type="percentage" />
-            <StatsCard icon="✉️" label="Email / Password" value={stats.localUsers} type="pending" />
+          <section className="analytics-stats-grid" aria-label="User Statistics">
+            <StatsCard icon={Users} label="Total Users" value={stats.totalUsers} type="total" />
+            <StatsCard icon={UserCheck} label="Active Users" value={stats.activeUsers} type="completed" />
+            <StatsCard icon={UserX} label="Inactive Users" value={stats.inactiveUsers} type="overdue" />
+            <StatsCard icon={Globe} label="Google Users" value={stats.googleUsers} type="percentage" />
+            <StatsCard icon={Mail} label="Email / Password" value={stats.localUsers} type="pending" />
           </section>
 
-          <section className="card">
-            <h3 className="section-title">Role Breakdown</h3>
-            <div className="settings-details-grid">
-              <div className="settings-detail-item">
-                <span className="settings-detail-label">Students</span>
-                <span className="settings-detail-value">{stats.studentUsers}</span>
+          <section className="panel-card">
+            <h3 className="dashboard-section-title" style={{ marginBottom: '1rem' }}>
+              Role Breakdown
+            </h3>
+            <div className="priority-bars-list">
+              <div className="priority-bar-row">
+                <div className="priority-bar-header">
+                  <span>Students</span>
+                  <span>{stats.studentUsers} ({studentPct}%)</span>
+                </div>
+                <div className="progress-track">
+                  <div className="progress-fill" style={{ width: `${studentPct}%` }} />
+                </div>
               </div>
-              <div className="settings-detail-item">
-                <span className="settings-detail-label">Administrators</span>
-                <span className="settings-detail-value">{stats.adminUsers}</span>
+              <div className="priority-bar-row">
+                <div className="priority-bar-header">
+                  <span>Administrators</span>
+                  <span>{stats.adminUsers} ({adminPct}%)</span>
+                </div>
+                <div className="progress-track">
+                  <div className="progress-fill bar-high" style={{ width: `${adminPct}%` }} />
+                </div>
               </div>
             </div>
           </section>

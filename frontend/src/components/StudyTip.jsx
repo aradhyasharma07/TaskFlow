@@ -1,9 +1,10 @@
 // ==============================================================================
-// Phase 4: Daily Study Tip Widget
+// Phase 9B.3: Refined Daily Study Tip Widget
 // File: frontend/src/components/StudyTip.jsx
 // ==============================================================================
 
 import React, { useState, useEffect } from 'react';
+import { Lightbulb, RefreshCw } from 'lucide-react';
 
 export default function StudyTip() {
   const [tip, setTip] = useState('');
@@ -31,25 +32,31 @@ export default function StudyTip() {
   }, []);
 
   return (
-    <div className="card study-tip-card">
-      <div className="study-tip-body">
-        <span className="study-tip-icon" aria-hidden="true">💡</span>
-        <div>
-          <p className="study-tip-label">Daily Study Tip</p>
-          <p className="study-tip-text">
-            {loading ? 'Loading study tip...' : `"${tip}"`}
-          </p>
-          {category && <small className="study-tip-category">{category}</small>}
+    <section className="panel-card study-tip-modern">
+      <div className="study-tip-header">
+        <div className="study-tip-title-wrap">
+          <span className="study-tip-badge-icon" aria-hidden="true">
+            <Lightbulb size={16} strokeWidth={2} />
+          </span>
+          <div>
+            <p className="study-tip-label">Daily Study Tip</p>
+            {category && <span className="study-tip-category">{category}</span>}
+          </div>
         </div>
+        <button
+          type="button"
+          onClick={fetchTip}
+          disabled={loading}
+          className="btn-secondary btn-sm"
+          aria-label="Fetch new study tip"
+        >
+          <RefreshCw size={13} className={loading ? 'ui-spinner' : ''} aria-hidden="true" />
+          New Tip
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={fetchTip}
-        disabled={loading}
-        className="btn btn-secondary study-tip-btn"
-      >
-        ↻ New Tip
-      </button>
-    </div>
+      <p className="study-tip-text">
+        {loading ? 'Loading study tip...' : `"${tip}"`}
+      </p>
+    </section>
   );
 }

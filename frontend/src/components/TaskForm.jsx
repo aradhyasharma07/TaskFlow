@@ -1,22 +1,28 @@
-    // AARYAN KI DOCUMENT 
-
-
-
 // ==============================================================================
-// Lecture 45-46: Controlled Components, useState, & Event Handling
+// Phase 9B.4: Modern Task Creation & Editing Form
+// File: frontend/src/components/TaskForm.jsx
 // ==============================================================================
 
 import React, { useState, useEffect } from 'react';
+import { Check, Loader2, Plus, X } from 'lucide-react';
+import { Alert } from './ui';
 
-export default function TaskForm({ onSaveTask, editingTask, onCancelEdit }) {
-  // Multiple useState variables for form fields (Lecture 45)
+export default function TaskForm({ onSaveTask, editingTask, onCancelEdit, inModal = false }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState('medium');
   const [dueDate, setDueDate] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  // Synchronize state when editingTask prop changes
+  const resetForm = () => {
+    setTitle('');
+    setDescription('');
+    setPriority('medium');
+    setDueDate('');
+    setError('');
+  };
+
   useEffect(() => {
     if (editingTask) {
       setTitle(editingTask.title || '');
@@ -29,119 +35,143 @@ export default function TaskForm({ onSaveTask, editingTask, onCancelEdit }) {
     }
   }, [editingTask]);
 
-  const resetForm = () => {
-    setTitle('');
-    setDescription('');
-    setPriority('medium');
-    setDueDate('');
-    setError('');
-  };
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
 
-    // Client-side Validation (Lecture 46)
     if (!title.trim()) {
-      setError('Task title is required');
+      setError('Task title is required.');
       return;
     }
-
     if (title.trim().length < 2) {
-      setError('Task title must be at least 2 characters long');
+      setError('Task title must be at least 2 characters long.');
       return;
     }
 
     setError('');
-
-    // Call parent handler
-    onSaveTask({
-      title: title.trim(),
-      description: description.trim(),
-      priority,
-      dueDate
-    });
-
-    if (!editingTask) {
-      resetForm();
+    setSubmitting(true);
+    try {
+      const ok = await onSaveTask({
+        title: title.trim(),
+        description: description.trim(),
+        priority,
+        dueDate
+      });
+      if (ok !== false && !editingTask) {
+        resetForm();
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
+
+  const content = (
+    <form onSubmit={handleSubmit} noValidate>
+      {error && (
+        <Alert variant="error" className="auth-alert-gap">
+          {error}
+        </Alert>
+      )}
+
+      <div className="form-group">
+        <label className="form-label" htmlFor="taskTitle">
+          Task Title <span style={{ color: 'var(--color-danger)' }}>*</span>
+        </label>
+        <input
+          id="taskTitle"
+          type="text"
+          className="form-input"
+          placeholder="e.g., Complete Algorithms Lab Report"
+          value={title}
+          onChange={(e) => { setTitle(e.target.value); setError(''); }}
+          disabled={submitting}
+        />
+      </div>
+
+      <div className="form-group">
+        <label className="form-label" htmlFor="taskDescription">Description</label>
+        <textarea
+          id="taskDescription"
+          className="form-textarea"
+          placeholder="Add notes, syllabus topics, or submission details (optional)"
+          rows={3}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          disabled={submitting}
+        />
+      </div>
+
+      <div className="form-row">
+        <div className="form-group">
+          <label className="form-label" htmlFor="taskPriority">Priority</label>
+          <select
+            id="taskPriority"
+            className="form-select"
+            value={priority}
+            onChange={(e) => setPriority(e.target.value)}
+            disabled={submitting}
+          >
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+
+        <div className="form-group">
+          <label className="form-label" htmlFor="taskDueDate">Due Date</label>
+          <input
+            id="taskDueDate"
+            type="date"
+            className="form-input"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+            disabled={submitting}
+          />
+        </div>
+      </div>
+
+      <div className="task-form-actions">
+        {onCancelEdit && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onCancelEdit}
+            disabled={submitting}
+          >
+            <X size={15} aria-hidden="true" />
+            Cancel
+          </button>
+        )}
+        <button type="submit" className="btn btn-primary" disabled={submitting}>
+          {submitting ? (
+            <>
+              <Loader2 size={15} className="ui-spinner" aria-hidden="true" />
+              Saving...
+            </>
+          ) : editingTask ? (
+            <>
+              <Check size={15} aria-hidden="true" />
+              Save Changes
+            </>
+          ) : (
+            <>
+              <Plus size={15} aria-hidden="true" />
+              Create Task
+            </>
+          )}
+        </button>
+      </div>
+    </form>
+  );
+
+  if (inModal) return content;
 
   return (
-    <section className="card">
-      <h2 className="section-title">
-        {editingTask ? '✏️ Edit Task' : '➕ Add New Task'}
+    <section className="panel-card">
+      <h2 className="dashboard-section-title" style={{ marginBottom: '1rem' }}>
+        {editingTask ? 'Edit Task' : 'New Task'}
       </h2>
-
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <label className="form-label" htmlFor="taskTitle">
-            Task Title <span style={{ color: 'var(--color-danger)' }}>*</span>
-          </label>
-          <input
-            id="taskTitle"
-            type="text"
-            className="form-input"
-            placeholder="Enter task title"
-            value={title}
-            onChange={(e) => { setTitle(e.target.value); setError(''); }}
-          />
-          {error && (
-            <p style={{ color: 'var(--color-danger)', fontSize: '0.85rem', marginTop: '4px', fontWeight: 600 }}>
-              {error}
-            </p>
-          )}
-        </div>
-
-        <div className="form-group">
-          <label className="form-label" htmlFor="taskDescription">Description</label>
-          <textarea
-            id="taskDescription"
-            className="form-textarea"
-            placeholder="Add task description (optional)"
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        </div>
-
-        <div className="form-row">
-          <div className="form-group">
-            <label className="form-label" htmlFor="taskPriority">Priority</label>
-            <select
-              id="taskPriority"
-              className="form-select"
-              value={priority}
-              onChange={(e) => setPriority(e.target.value)}
-            >
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="taskDueDate">Due Date</label>
-            <input
-              id="taskDueDate"
-              type="date"
-              className="form-input"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-          <button type="submit" className="btn btn-primary">
-            {editingTask ? '✓ Update Task' : '+ Add Task'}
-          </button>
-          {editingTask && (
-            <button type="button" className="btn btn-cancel" onClick={onCancelEdit}>
-              ✕ Cancel Edit
-            </button>
-          )}
-        </div>
-      </form>
+      {content}
     </section>
   );
 }

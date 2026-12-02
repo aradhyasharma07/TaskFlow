@@ -1,19 +1,35 @@
 // ==============================================================================
-// Phase 5: Persistent Activity History Page
+// Phase 9B.5: Redesigned Persistent Activity History Page
 // File: frontend/src/pages/HistoryPage.jsx
 // ==============================================================================
 
 import React, { useState, useEffect, useCallback } from 'react';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  History,
+  Paperclip,
+  Pencil,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Timer,
+  Trash2
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { Alert, Badge, EmptyState, LoadingSpinner } from '../components/ui';
 
 const ACTION_META = {
-  task_created: { icon: '➕', label: 'Task Created', badgeClass: 'history-badge-info' },
-  task_updated: { icon: '✏️', label: 'Task Updated', badgeClass: 'history-badge-neutral' },
-  task_completed: { icon: '✅', label: 'Task Completed', badgeClass: 'history-badge-success' },
-  task_reopened: { icon: '↩️', label: 'Task Reopened', badgeClass: 'history-badge-warning' },
-  task_deleted: { icon: '🗑️', label: 'Task Deleted', badgeClass: 'history-badge-danger' },
-  attachment_uploaded: { icon: '📎', label: 'Attachment Uploaded', badgeClass: 'history-badge-info' },
-  login_verified: { icon: '🔐', label: 'Verified Sign-In', badgeClass: 'history-badge-success' }
+  task_created: { icon: Plus, label: 'Task Created', variant: 'info' },
+  task_updated: { icon: Pencil, label: 'Task Updated', variant: 'neutral' },
+  task_completed: { icon: CheckCircle2, label: 'Task Completed', variant: 'success' },
+  task_reopened: { icon: RotateCcw, label: 'Task Reopened', variant: 'warning' },
+  task_deleted: { icon: Trash2, label: 'Task Deleted', variant: 'danger' },
+  attachment_uploaded: { icon: Paperclip, label: 'Attachment Uploaded', variant: 'info' },
+  login_verified: { icon: ShieldCheck, label: 'Verified Sign-In', variant: 'success' },
+  focus_completed: { icon: Timer, label: 'Focus Session Completed', variant: 'primary' }
 };
 
 export default function HistoryPage() {
@@ -78,22 +94,34 @@ export default function HistoryPage() {
     setPage(1);
   };
 
+  const resetFilters = () => {
+    setActionFilter('all');
+    setStartDate('');
+    setEndDate('');
+    setPage(1);
+  };
+
   return (
-    <div className="page-stack">
-      <section className="card">
-        <div className="card-header-row" style={{ marginBottom: '14px' }}>
-          <h2 className="section-title" style={{ margin: 0 }}>Filter Activity</h2>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            style={{ padding: '6px 12px', fontSize: '0.85rem' }}
-            onClick={() => {
-              setActionFilter('all');
-              setStartDate('');
-              setEndDate('');
-              setPage(1);
-            }}
-          >
+    <div className="dashboard-stack">
+      <section className="dashboard-header-bar">
+        <div>
+          <h2 className="dashboard-welcome-title">Activity History</h2>
+          <p className="dashboard-welcome-subtitle">
+            Persistent audit trail of task actions, focus sessions, and verified sign-ins ({pagination.total} total).
+          </p>
+        </div>
+        <div className="dashboard-header-actions">
+          <button type="button" className="btn btn-secondary" onClick={fetchHistory} disabled={loading}>
+            <RefreshCw size={15} className={loading ? 'ui-spinner' : ''} aria-hidden="true" />
+            Refresh
+          </button>
+        </div>
+      </section>
+
+      <section className="panel-card">
+        <div className="card-header-row" style={{ marginBottom: '0.85rem' }}>
+          <h3 className="dashboard-section-title">Filter Timeline</h3>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={resetFilters}>
             Reset Filters
           </button>
         </div>
@@ -114,6 +142,7 @@ export default function HistoryPage() {
               <option value="task_reopened">Task Reopened</option>
               <option value="task_deleted">Task Deleted</option>
               <option value="attachment_uploaded">Attachment Uploaded</option>
+              <option value="focus_completed">Focus Session Completed</option>
               <option value="login_verified">Verified Sign-In</option>
             </select>
           </div>
@@ -142,48 +171,39 @@ export default function HistoryPage() {
         </div>
       </section>
 
-      <section className="card">
-        <div className="card-header-row" style={{ marginBottom: '16px' }}>
-          <h2 className="section-title" style={{ margin: 0 }}>
-            🕒 Activity Timeline ({pagination.total})
-          </h2>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            style={{ padding: '6px 12px', fontSize: '0.85rem' }}
-            onClick={fetchHistory}
-          >
-            ↻ Refresh
-          </button>
-        </div>
-
-        {loading && <div className="empty-state-box">⏳ Loading activity history...</div>}
-
-        {error && (
-          <div className="auth-alert auth-alert-error">
-            <p>⚠️ {error}</p>
-            <button type="button" className="btn btn-primary" style={{ marginTop: '8px', padding: '6px 12px', fontSize: '0.85rem' }} onClick={fetchHistory}>
+      {error && (
+        <Alert variant="error">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <span>{error}</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={fetchHistory}>
               Retry
             </button>
           </div>
-        )}
+        </Alert>
+      )}
 
-        {!loading && !error && items.length === 0 && (
-          <div className="empty-state-box">
-            <span style={{ fontSize: '2.2rem' }} aria-hidden="true">🕒</span>
-            <h3 style={{ marginTop: '8px' }}>No activity recorded yet</h3>
-            <p>Your task updates, completions, attachments, and verified sign-ins will appear here.</p>
-          </div>
-        )}
+      <section className="panel-card">
+        <div className="card-header-row" style={{ marginBottom: '1rem' }}>
+          <h3 className="dashboard-section-title">Timeline ({pagination.total})</h3>
+        </div>
 
-        {!loading && !error && items.length > 0 && (
+        {loading ? (
+          <LoadingSpinner label="Loading activity history..." />
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={History}
+            title="No activity recorded"
+            description="Task updates, completions, focus sessions, and verified sign-ins will appear here."
+          />
+        ) : (
           <ul className="history-timeline">
             {items.map((entry) => {
               const meta = ACTION_META[entry.action] || {
-                icon: '📌',
+                icon: History,
                 label: entry.action,
-                badgeClass: 'history-badge-neutral'
+                variant: 'neutral'
               };
+              const Icon = meta.icon;
               const timestamp = new Date(entry.createdAt).toLocaleString('en-US', {
                 month: 'short',
                 day: 'numeric',
@@ -194,10 +214,12 @@ export default function HistoryPage() {
 
               return (
                 <li key={entry._id} className="history-item">
-                  <div className="history-item-icon" aria-hidden="true">{meta.icon}</div>
+                  <div className="history-item-icon" aria-hidden="true">
+                    <Icon size={16} strokeWidth={2} />
+                  </div>
                   <div className="history-item-body">
                     <div className="history-item-top">
-                      <span className={`history-badge ${meta.badgeClass}`}>{meta.label}</span>
+                      <Badge variant={meta.variant}>{meta.label}</Badge>
                       <span className="history-time">{timestamp}</span>
                     </div>
                     {entry.taskSnapshot?.title ? (
@@ -211,6 +233,10 @@ export default function HistoryPage() {
                       <p className="history-title">
                         Authenticated via {entry.metadata?.authProvider === 'google' ? 'Google Sign-In' : 'Email & Password'} + Email OTP
                       </p>
+                    ) : entry.action === 'focus_completed' ? (
+                      <p className="history-title">
+                        Completed {entry.metadata?.durationMinutes || ''}m {entry.metadata?.mode || 'focus'} session
+                      </p>
                     ) : null}
                   </div>
                 </li>
@@ -223,22 +249,24 @@ export default function HistoryPage() {
           <div className="pagination-row">
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-secondary btn-sm"
               disabled={!pagination.hasPrevPage}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              ← Previous
+              <ChevronLeft size={15} aria-hidden="true" />
+              Previous
             </button>
             <span className="pagination-info">
               Page {pagination.page} of {pagination.totalPages}
             </span>
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-secondary btn-sm"
               disabled={!pagination.hasNextPage}
               onClick={() => setPage((p) => p + 1)}
             >
-              Next →
+              Next
+              <ChevronRight size={15} aria-hidden="true" />
             </button>
           </div>
         )}

@@ -1,15 +1,29 @@
 // ==============================================================================
-// Phase 6: Real-Time Notifications Center Page
+// Phase 9B.6: Redesigned Real-Time Notifications Center Page
 // File: frontend/src/pages/NotificationsPage.jsx
 // ==============================================================================
 
 import React, { useState, useEffect } from 'react';
+import {
+  AlertTriangle,
+  Bell,
+  Check,
+  CheckCheck,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Timer,
+  Trash2,
+  Wifi,
+  WifiOff
+} from 'lucide-react';
 import { useNotifications } from '../context/NotificationContext';
+import { Alert, Badge, EmptyState, LoadingSpinner } from '../components/ui';
 
 const TYPE_META = {
-  deadline_upcoming: { icon: '⏰', label: 'Upcoming Deadline', badgeClass: 'history-badge-warning' },
-  task_overdue: { icon: '⚠️', label: 'Overdue Task', badgeClass: 'history-badge-danger' },
-  focus_completed: { icon: '⏱️', label: 'Focus Completed', badgeClass: 'history-badge-success' }
+  deadline_upcoming: { icon: Clock, label: 'Upcoming Deadline', variant: 'warning' },
+  task_overdue: { icon: AlertTriangle, label: 'Overdue Task', variant: 'danger' },
+  focus_completed: { icon: Timer, label: 'Focus Completed', variant: 'success' }
 };
 
 export default function NotificationsPage() {
@@ -62,77 +76,85 @@ export default function NotificationsPage() {
   };
 
   return (
-    <div className="page-stack">
-      <section className="card calendar-toolbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <h2 className="section-title" style={{ margin: 0 }}>
-            Notifications ({unreadCount} unread)
-          </h2>
-          <span className={`history-badge ${socketConnected ? 'history-badge-success' : 'history-badge-neutral'}`}>
-            {socketConnected ? '● Live' : '○ REST Sync'}
-          </span>
+    <div className="dashboard-stack">
+      <section className="dashboard-header-bar">
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <h2 className="dashboard-welcome-title">Notifications</h2>
+            <Badge variant={unreadCount > 0 ? 'primary' : 'neutral'}>
+              {unreadCount} unread
+            </Badge>
+            <Badge variant={socketConnected ? 'success' : 'neutral'}>
+              {socketConnected ? <Wifi size={12} aria-hidden="true" /> : <WifiOff size={12} aria-hidden="true" />}
+              {socketConnected ? 'Live' : 'REST Sync'}
+            </Badge>
+          </div>
+          <p className="dashboard-welcome-subtitle">
+            Deadline reminders, overdue alerts, and focus completion updates.
+          </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="dashboard-header-actions">
+          <div className="calendar-view-toggle" role="group" aria-label="Notification filter">
+            <button
+              type="button"
+              className={`btn btn-sm ${!unreadOnly ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => { setUnreadOnly(false); setPage(1); }}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${unreadOnly ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => { setUnreadOnly(true); setPage(1); }}
+            >
+              Unread
+            </button>
+          </div>
           <button
             type="button"
-            className={`theme-option-btn ${!unreadOnly ? 'active' : ''}`}
-            onClick={() => { setUnreadOnly(false); setPage(1); }}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            className={`theme-option-btn ${unreadOnly ? 'active' : ''}`}
-            onClick={() => { setUnreadOnly(true); setPage(1); }}
-          >
-            Unread
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            style={{ padding: '8px 14px', fontSize: '0.88rem' }}
+            className="btn btn-secondary btn-sm"
             disabled={unreadCount === 0}
             onClick={handleMarkAll}
           >
+            <CheckCheck size={14} aria-hidden="true" />
             Mark All Read
           </button>
         </div>
       </section>
 
       {(error || actionError) && (
-        <div className="auth-alert auth-alert-error">
-          ⚠️ {error || actionError}
-        </div>
+        <Alert variant="error">{error || actionError}</Alert>
       )}
 
-      <section className="card">
-        {loading && <div className="empty-state-box">⏳ Loading notifications...</div>}
-
-        {!loading && notifications.length === 0 && (
-          <div className="empty-state-box">
-            <span style={{ fontSize: '2.2rem' }} aria-hidden="true">🔔</span>
-            <h3 style={{ marginTop: '8px' }}>You are all caught up</h3>
-            <p>Deadline alerts, overdue reminders, and completed focus sessions will appear here.</p>
-          </div>
-        )}
-
-        {!loading && notifications.length > 0 && (
+      <section className="panel-card">
+        {loading ? (
+          <LoadingSpinner label="Loading notifications..." />
+        ) : notifications.length === 0 ? (
+          <EmptyState
+            icon={Bell}
+            title="You are all caught up"
+            description="Deadline alerts, overdue reminders, and completed focus sessions will appear here."
+          />
+        ) : (
           <ul className="history-timeline">
             {notifications.map((n) => {
               const meta = TYPE_META[n.type] || {
-                icon: '🔔',
+                icon: Bell,
                 label: n.type,
-                badgeClass: 'history-badge-info'
+                variant: 'info'
               };
+              const Icon = meta.icon;
               return (
                 <li key={n._id} className={`history-item ${!n.read ? 'notification-unread' : ''}`}>
-                  <div className="history-item-icon" aria-hidden="true">{meta.icon}</div>
+                  <div className="history-item-icon" aria-hidden="true">
+                    <Icon size={16} strokeWidth={2} />
+                  </div>
                   <div className="history-item-body">
                     <div className="history-item-top">
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                        <span className={`history-badge ${meta.badgeClass}`}>{meta.label}</span>
-                        {!n.read && <span className="unread-dot-label">Unread</span>}
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <Badge variant={meta.variant}>{meta.label}</Badge>
+                        {!n.read && <Badge variant="primary">Unread</Badge>}
                       </div>
                       <span className="history-time">
                         {new Date(n.createdAt).toLocaleString('en-US', {
@@ -149,11 +171,17 @@ export default function NotificationsPage() {
                     </p>
                     <div className="notification-item-actions">
                       {!n.read && (
-                        <button type="button" className="btn-edit" onClick={() => handleMarkRead(n._id)}>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleMarkRead(n._id)}>
+                          <Check size={13} aria-hidden="true" />
                           Mark Read
                         </button>
                       )}
-                      <button type="button" className="btn-delete" onClick={() => handleDelete(n._id)}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm task-delete-icon-btn"
+                        onClick={() => handleDelete(n._id)}
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
                         Delete
                       </button>
                     </div>
@@ -168,22 +196,24 @@ export default function NotificationsPage() {
           <div className="pagination-row">
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-secondary btn-sm"
               disabled={!pagination.hasPrevPage}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              ← Previous
+              <ChevronLeft size={15} aria-hidden="true" />
+              Previous
             </button>
             <span className="pagination-info">
               Page {pagination.page} of {pagination.totalPages}
             </span>
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-secondary btn-sm"
               disabled={!pagination.hasNextPage}
               onClick={() => setPage((p) => p + 1)}
             >
-              Next →
+              Next
+              <ChevronRight size={15} aria-hidden="true" />
             </button>
           </div>
         )}

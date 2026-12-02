@@ -5,11 +5,23 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Moon,
+  Shield,
+  Sun,
+  Users
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const ADMIN_NAV_ITEMS = [
-  { to: '/admin', label: 'Admin Overview', icon: '🛡️', end: true },
-  { to: '/admin/users', label: 'Manage Users', icon: '👥' }
+  { to: '/admin', label: 'Admin Overview', icon: Shield, end: true },
+  { to: '/admin/users', label: 'Manage Users', icon: Users }
 ];
 
 const ADMIN_ROUTE_TITLES = {
@@ -55,10 +67,12 @@ export default function AdminLayout({ darkMode, toggleTheme }) {
         />
       )}
 
-      <aside className={`app-sidebar ${mobileNavOpen ? 'open' : ''}`} aria-label="Admin Navigation">
+      <aside className={`app-sidebar app-sidebar-pro ${mobileNavOpen ? 'open' : ''}`} aria-label="Admin Navigation">
         <div className="sidebar-brand">
           <div className="sidebar-brand-left">
-            <span className="sidebar-logo-icon" aria-hidden="true">🛡️</span>
+            <span className="sidebar-brand-mark" aria-hidden="true">
+              <Shield size={18} strokeWidth={2.3} />
+            </span>
             {!sidebarCollapsed && <span className="sidebar-logo-text">TaskFlow Admin</span>}
           </div>
           <button
@@ -67,32 +81,45 @@ export default function AdminLayout({ darkMode, toggleTheme }) {
             onClick={() => setSidebarCollapsed((prev) => !prev)}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {sidebarCollapsed ? '»' : '«'}
+            {sidebarCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
           </button>
         </div>
 
         <nav className="sidebar-nav">
-          {ADMIN_NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
-              title={sidebarCollapsed ? item.label : undefined}
-            >
-              <span className="sidebar-link-icon" aria-hidden="true">{item.icon}</span>
-              {!sidebarCollapsed && <span className="sidebar-link-label">{item.label}</span>}
-            </NavLink>
-          ))}
+          <div className="sidebar-group">
+            {!sidebarCollapsed && <p className="sidebar-group-label">Administration</p>}
+            {ADMIN_NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                  title={sidebarCollapsed ? item.label : undefined}
+                >
+                  <span className="sidebar-link-icon" aria-hidden="true">
+                    <Icon size={17} strokeWidth={1.9} />
+                  </span>
+                  {!sidebarCollapsed && <span className="sidebar-link-label">{item.label}</span>}
+                </NavLink>
+              );
+            })}
+          </div>
 
-          <NavLink
-            to="/"
-            className="sidebar-link"
-            title={sidebarCollapsed ? 'Student Workspace' : undefined}
-          >
-            <span className="sidebar-link-icon" aria-hidden="true">🏠</span>
-            {!sidebarCollapsed && <span className="sidebar-link-label">Student Workspace</span>}
-          </NavLink>
+          <div className="sidebar-group">
+            {!sidebarCollapsed && <p className="sidebar-group-label">Workspace</p>}
+            <NavLink
+              to="/"
+              className="sidebar-link"
+              title={sidebarCollapsed ? 'Student Workspace' : undefined}
+            >
+              <span className="sidebar-link-icon" aria-hidden="true">
+                <LayoutDashboard size={17} strokeWidth={1.9} />
+              </span>
+              {!sidebarCollapsed && <span className="sidebar-link-label">Student Workspace</span>}
+            </NavLink>
+          </div>
         </nav>
 
         <div className="sidebar-footer">
@@ -102,14 +129,16 @@ export default function AdminLayout({ darkMode, toggleTheme }) {
             onClick={logout}
             title={sidebarCollapsed ? 'Logout' : undefined}
           >
-            <span className="sidebar-link-icon" aria-hidden="true">🚪</span>
+            <span className="sidebar-link-icon" aria-hidden="true">
+              <LogOut size={17} strokeWidth={1.9} />
+            </span>
             {!sidebarCollapsed && <span className="sidebar-link-label">Logout</span>}
           </button>
         </div>
       </aside>
 
       <div className="app-main-area">
-        <header className="topbar">
+        <header className="topbar topbar-pro">
           <div className="topbar-left">
             <button
               type="button"
@@ -117,20 +146,26 @@ export default function AdminLayout({ darkMode, toggleTheme }) {
               onClick={() => setMobileNavOpen((prev) => !prev)}
               aria-label="Open admin menu"
             >
-              ☰
+              <Menu size={19} />
             </button>
-            <h1 className="topbar-title">{pageTitle}</h1>
-            <span className="admin-role-pill">ADMIN</span>
+            <div className="topbar-heading-group">
+              <span className="topbar-breadcrumb">TaskFlow / Administration</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <h1 className="topbar-title">{pageTitle}</h1>
+                <span className="admin-role-pill">ADMIN</span>
+              </div>
+            </div>
           </div>
 
           <div className="topbar-right">
             <button
               type="button"
-              className="topbar-icon-btn"
+              className="btn-icon"
               onClick={toggleTheme}
               aria-label="Toggle Light/Dark Theme"
+              title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
-              {darkMode ? '☀️' : '🌙'}
+              {darkMode ? <Sun size={17} /> : <Moon size={17} />}
             </button>
 
             <div className="profile-menu-wrapper" ref={profileMenuRef}>
@@ -147,7 +182,7 @@ export default function AdminLayout({ darkMode, toggleTheme }) {
                   <span className="topbar-avatar-fallback">{userInitial}</span>
                 )}
                 <span className="profile-trigger-name">{user?.name || 'Admin'}</span>
-                <span className="profile-caret" aria-hidden="true">▾</span>
+                <ChevronDown size={14} className="profile-caret" aria-hidden="true" />
               </button>
 
               {profileMenuOpen && (
@@ -162,7 +197,7 @@ export default function AdminLayout({ darkMode, toggleTheme }) {
                     role="menuitem"
                     onClick={() => navigate('/')}
                   >
-                    🏠 Student Workspace
+                    <LayoutDashboard size={15} aria-hidden="true" /> Student Workspace
                   </button>
                   <button
                     type="button"
@@ -170,7 +205,7 @@ export default function AdminLayout({ darkMode, toggleTheme }) {
                     role="menuitem"
                     onClick={logout}
                   >
-                    🚪 Logout
+                    <LogOut size={15} aria-hidden="true" /> Logout
                   </button>
                 </div>
               )}
