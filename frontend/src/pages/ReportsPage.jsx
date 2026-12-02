@@ -243,10 +243,13 @@ export default function ReportsPage() {
       <section className="panel-card">
         <div className="panel-header">
           <h3>Filtered Task Preview ({tasks.length})</h3>
-          {summary?.truncated && (
-            <span className="page-subtitle">Showing first {tasks.length} matching tasks</span>
-          )}
         </div>
+
+        {summary?.truncated && (
+          <div className="alert-error" role="status" style={{ marginBottom: '1rem' }}>
+            Report results are capped at {tasks.length} tasks. Apply narrower status, priority, or due-date filters to view or export all matching records.
+          </div>
+        )}
 
         {loading ? (
           <p className="empty-state">Loading report preview...</p>

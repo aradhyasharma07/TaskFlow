@@ -34,7 +34,7 @@ function runChecks() {
     const serverJs = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
     assert(serverJs.includes("'/legacy'"), 'Legacy demo homepage must be separated to /legacy');
     assert(serverJs.includes('REACT_SPA_ROUTES'), 'server.js must mount explicit React SPA routes at / and /app');
-    assert(serverJs.includes("app.use('/demos', academicDemoRoutes)"), 'Academic EJS demos must remain mounted at /demos');
+    assert(serverJs.includes("app.use('/demos'") && serverJs.includes('academicDemoRoutes'), 'Academic EJS demos must remain mounted at /demos');
     console.log('[PASS] server.js serves React SPA at / and /app while preserving /legacy & /demos');
 
     // 4. Read-only audit script executes cleanly

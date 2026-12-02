@@ -55,7 +55,7 @@ function parseEmailArg() {
             process.exit(1);
         }
 
-        if (!user.lastLoginAt) {
+        if (!user.otpVerifiedAt) {
             console.error('❌ Account must complete at least one verified OTP sign-in before admin promotion.');
             await disconnectDB();
             process.exit(1);

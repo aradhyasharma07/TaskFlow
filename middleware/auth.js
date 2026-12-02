@@ -120,11 +120,11 @@ async function verifyToken(req, res, next) {
         });
     }
 
-    if (decoded.tokenType !== 'access') {
+    if (decoded.tokenType !== 'access' || decoded.otpVerified !== true) {
         return res.status(401).json({
             success: false,
             code: 'TOKEN_INVALID',
-            error: 'Invalid authorization token scope. Complete verification to obtain an access token.'
+            error: 'Invalid or unverified authorization token. Please complete OTP verification.'
         });
     }
 

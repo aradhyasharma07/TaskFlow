@@ -116,17 +116,35 @@ class TestStudyPlanner(unittest.TestCase):
         info = model_info_endpoint()
         self.assertIn("ml-assisted", info["modes"])
 
-        os.environ["AI_SERVICE_API_KEY"] = "test_ai_key_123"
+        prev_key = os.environ.pop("AI_SERVICE_API_KEY", None)
         try:
+            # Fail closed when AI_SERVICE_API_KEY is missing or empty
+            with self.assertRaises(HTTPException) as missing_cfg_ctx:
+                verify_api_key("any_key")
+            self.assertEqual(missing_cfg_ctx.exception.status_code, 503)
+
+            os.environ["AI_SERVICE_API_KEY"] = "   "
+            with self.assertRaises(HTTPException) as empty_cfg_ctx:
+                verify_api_key("any_key")
+            self.assertEqual(empty_cfg_ctx.exception.status_code, 503)
+
+            os.environ["AI_SERVICE_API_KEY"] = "test_ai_key_123"
             with self.assertRaises(HTTPException) as ctx:
                 verify_api_key(None)
             self.assertEqual(ctx.exception.status_code, 401)
+
+            with self.assertRaises(HTTPException) as wrong_ctx:
+                verify_api_key("wrong_key")
+            self.assertEqual(wrong_ctx.exception.status_code, 401)
 
             verify_api_key("test_ai_key_123")
             ok = generate_plan_endpoint(GeneratePlanRequest(tasks=[], available_minutes=60))
             self.assertEqual(ok["available_minutes"], 60)
         finally:
-            os.environ.pop("AI_SERVICE_API_KEY", None)
+            if prev_key is None:
+                os.environ.pop("AI_SERVICE_API_KEY", None)
+            else:
+                os.environ["AI_SERVICE_API_KEY"] = prev_key
 
 
 if __name__ == "__main__":

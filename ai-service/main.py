@@ -27,7 +27,10 @@ app = FastAPI(
 def verify_api_key(x_api_key: Optional[str] = Header(default=None)) -> None:
     expected = (os.getenv("AI_SERVICE_API_KEY") or "").strip()
     if not expected:
-        return
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI service API key is not configured.",
+        )
     if not x_api_key or not hmac.compare_digest(x_api_key.strip(), expected):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

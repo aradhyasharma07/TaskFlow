@@ -173,7 +173,7 @@ async function consumeAccountIssueQuota(userId, now = new Date()) {
             },
             { $unset: '_windowExpired' }
         ],
-        { new: true, updatePipeline: true, select: 'otpSecurity' }
+        { returnDocument: 'after', updatePipeline: true, select: 'otpSecurity' }
     );
 
     if (!updated) {
@@ -253,7 +253,7 @@ async function recordAccountVerificationFailure(userId, now = new Date()) {
             },
             { $unset: '_windowExpired' }
         ],
-        { new: true, updatePipeline: true, select: 'otpSecurity' }
+        { returnDocument: 'after', updatePipeline: true, select: 'otpSecurity' }
     );
 }
 
@@ -401,7 +401,7 @@ async function verifyOtpChallenge({ otpSessionToken, otp }) {
                 attempts: { $lt: challenge.maxAttempts }
             },
             { $inc: { attempts: 1 } },
-            { new: true }
+            { returnDocument: 'after' }
         );
 
         await recordAccountVerificationFailure(decoded.id, failNow);
@@ -432,7 +432,7 @@ async function verifyOtpChallenge({ otpSessionToken, otp }) {
             attempts: { $lt: challenge.maxAttempts }
         },
         { $set: { consumedAt: consumeNow } },
-        { new: true }
+        { returnDocument: 'after' }
     );
 
     if (!consumed) {
@@ -456,8 +456,8 @@ async function verifyOtpChallenge({ otpSessionToken, otp }) {
 
     const user = await User.findByIdAndUpdate(
         decoded.id,
-        { $set: { lastLoginAt: consumeNow } },
-        { new: true }
+        { $set: { lastLoginAt: consumeNow, otpVerifiedAt: consumeNow } },
+        { returnDocument: 'after' }
     );
 
     if (!user) {
@@ -547,7 +547,7 @@ async function resendOtpChallenge({ otpSessionToken }) {
             },
             $inc: { resendCount: 1, version: 1 }
         },
-        { new: true }
+        { returnDocument: 'after' }
     );
 
     if (!updated) {

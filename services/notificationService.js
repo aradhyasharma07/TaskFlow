@@ -7,7 +7,23 @@ const Notification = require('../models/Notification');
 const { emitToUser } = require('./socketService');
 
 async function getUnreadCount(userId) {
-    return await Notification.countDocuments({ user: userId, read: false });
+    return await Notification.countDocuments({ user: userId, read: false, dismissed: { $ne: true } });
+}
+
+async function dismissTaskDeadlineNotifications(userId, taskId) {
+    if (!userId || !taskId) return 0;
+    const res = await Notification.updateMany(
+        {
+            user: userId,
+            task: taskId,
+            type: { $in: ['deadline_upcoming', 'task_overdue'] },
+            dismissed: { $ne: true }
+        },
+        {
+            $set: { dismissed: true, read: true, readAt: new Date() }
+        }
+    );
+    return res.modifiedCount || 0;
 }
 
 /**
@@ -54,5 +70,6 @@ async function createNotification({
 
 module.exports = {
     getUnreadCount,
-    createNotification
+    createNotification,
+    dismissTaskDeadlineNotifications
 };

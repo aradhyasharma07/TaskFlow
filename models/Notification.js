@@ -50,6 +50,10 @@ const notificationSchema = new mongoose.Schema(
         readAt: {
             type: Date,
             default: null
+        },
+        dismissed: {
+            type: Boolean,
+            default: false
         }
     },
     {

@@ -45,25 +45,34 @@ function createRateLimiter({
         };
     }
 
+    const REDIS_RATE_LIMIT_LUA = `
+        local current = redis.call('INCR', KEYS[1])
+        if current == 1 then
+            redis.call('PEXPIRE', KEYS[1], ARGV[1])
+        else
+            local pttl = redis.call('PTTL', KEYS[1])
+            if pttl < 0 then
+                redis.call('PEXPIRE', KEYS[1], ARGV[1])
+            end
+        end
+        local ttlMs = redis.call('PTTL', KEYS[1])
+        return { current, ttlMs }
+    `;
+
     async function checkRedis(ipKey) {
         const client = getRedisClient();
         const redisKey = `taskflow:rl:${namespace}:${ipKey}`;
-        const windowSeconds = Math.max(1, Math.ceil(windowMs / 1000));
+        const windowMsSafe = Math.max(1000, windowMs);
 
-        const count = await client.incr(redisKey);
-        if (count === 1) {
-            await client.expire(redisKey, windowSeconds);
-        }
-        let ttl = await client.ttl(redisKey);
-        if (ttl < 0) {
-            await client.expire(redisKey, windowSeconds);
-            ttl = windowSeconds;
-        }
+        const [countRaw, ttlMsRaw] = await client.eval(REDIS_RATE_LIMIT_LUA, 1, redisKey, String(windowMsSafe));
+        const count = Number(countRaw) || 1;
+        const ttlMs = Number(ttlMsRaw) > 0 ? Number(ttlMsRaw) : windowMsSafe;
+        const resetSeconds = Math.max(1, Math.ceil(ttlMs / 1000));
 
         return {
             count,
-            resetSeconds: Math.max(1, ttl),
-            resetEpoch: Math.ceil(Date.now() / 1000) + Math.max(1, ttl)
+            resetSeconds,
+            resetEpoch: Math.ceil(Date.now() / 1000) + resetSeconds
         };
     }
 

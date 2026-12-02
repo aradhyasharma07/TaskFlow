@@ -20,10 +20,19 @@ const User = require('../models/User');
 const Task = require('../models/Task');
 const ActivityLog = require('../models/ActivityLog');
 const OtpChallenge = require('../models/OtpChallenge');
+const FocusSession = require('../models/FocusSession');
+const Notification = require('../models/Notification');
+const StudyPlan = require('../models/StudyPlan');
+const { withRosterTransaction } = require('../models/SystemLock');
 const { verifyToken, requireAdmin } = require('../middleware/auth');
 const { validateRegisterInput } = require('../middleware/validate');
 const { isMongoConnected } = require('../config/db');
 const { disconnectUserSockets } = require('../services/socketService');
+const {
+    invalidateUserTaskStatsCache,
+    invalidateUserAnalyticsCache,
+    invalidateUserFocusCache
+} = require('../services/cacheService');
 
 const uploadDir = path.resolve(__dirname, '..', process.env.UPLOAD_DIR || 'uploads');
 
@@ -283,30 +292,68 @@ router.put('/users/:id', async (req, res, next) => {
             });
         }
 
-        // Last active admin protection
+        // Require verified OTP login marker before promoting a user to admin
+        if (targetUser.role !== 'admin' && nextRole === 'admin' && !targetUser.otpVerifiedAt) {
+            return res.status(400).json({
+                success: false,
+                error: 'User must complete at least one verified OTP sign-in before being promoted to admin.'
+            });
+        }
+
+        // Last active admin protection serialized via MongoDB-backed distributed lock
         const wasActiveAdmin = targetUser.role === 'admin' && targetUser.isActive !== false;
         const willBeActiveAdmin = nextRole === 'admin' && nextIsActive === true;
 
         if (wasActiveAdmin && !willBeActiveAdmin) {
-            const otherActiveAdmins = await User.countDocuments({
-                _id: { $ne: targetUser._id },
-                role: 'admin',
-                isActive: { $ne: false }
+            const blocked = await withRosterTransaction('admin_roster_guard', async (session) => {
+                const sessionOpts = session ? { session } : {};
+                const freshTarget = await User.findById(targetUser._id, null, sessionOpts)
+                    .select('-password -otpSecurity -welcomeEmail');
+                if (!freshTarget) {
+                    return { status: 404, error: 'User not found' };
+                }
+                const otherActiveAdmins = await User.countDocuments(
+                    {
+                        _id: { $ne: freshTarget._id },
+                        role: 'admin',
+                        isActive: { $ne: false }
+                    },
+                    sessionOpts
+                );
+                if (otherActiveAdmins === 0) {
+                    return {
+                        status: 400,
+                        error: 'Cannot demote or deactivate the last active administrator.'
+                    };
+                }
+                freshTarget.name = targetUser.name;
+                freshTarget.isActive = nextIsActive;
+                freshTarget.role = nextRole;
+                await freshTarget.save(sessionOpts);
+                targetUser.isActive = freshTarget.isActive;
+                targetUser.role = freshTarget.role;
+                return null;
             });
-            if (otherActiveAdmins === 0) {
-                return res.status(400).json({
+
+            if (blocked) {
+                return res.status(blocked.status).json({
                     success: false,
-                    error: 'Cannot demote or deactivate the last active administrator.'
+                    error: blocked.error
                 });
             }
+        } else {
+            targetUser.isActive = nextIsActive;
+            targetUser.role = nextRole;
+            await targetUser.save();
         }
 
-        targetUser.isActive = nextIsActive;
-        targetUser.role = nextRole;
-        await targetUser.save();
-
         if (nextIsActive === false) {
-            await disconnectUserSockets(targetUser._id);
+            await Promise.all([
+                disconnectUserSockets(targetUser._id),
+                invalidateUserTaskStatsCache(targetUser._id),
+                invalidateUserAnalyticsCache(targetUser._id),
+                invalidateUserFocusCache(targetUser._id)
+            ]);
         }
 
         return res.json({
@@ -340,18 +387,40 @@ router.delete('/users/:id', async (req, res, next) => {
             });
         }
 
+        let blockedDelete = null;
         if (targetUser.role === 'admin' && targetUser.isActive !== false) {
-            const otherActiveAdmins = await User.countDocuments({
-                _id: { $ne: targetUser._id },
-                role: 'admin',
-                isActive: { $ne: false }
+            blockedDelete = await withRosterTransaction('admin_roster_guard', async (session) => {
+                const sessionOpts = session ? { session } : {};
+                const freshTarget = await User.findById(targetUser._id, null, sessionOpts);
+                if (!freshTarget) {
+                    return { status: 404, error: 'User not found' };
+                }
+                const otherActiveAdmins = await User.countDocuments(
+                    {
+                        _id: { $ne: freshTarget._id },
+                        role: 'admin',
+                        isActive: { $ne: false }
+                    },
+                    sessionOpts
+                );
+                if (otherActiveAdmins === 0) {
+                    return {
+                        status: 400,
+                        error: 'Cannot delete the last active administrator.'
+                    };
+                }
+                await freshTarget.deleteOne(sessionOpts);
+                return null;
             });
-            if (otherActiveAdmins === 0) {
-                return res.status(400).json({
+
+            if (blockedDelete) {
+                return res.status(blockedDelete.status).json({
                     success: false,
-                    error: 'Cannot delete the last active administrator.'
+                    error: blockedDelete.error
                 });
             }
+        } else {
+            await targetUser.deleteOne();
         }
 
         // Safe cascading cleanup of user-owned resources
@@ -368,14 +437,21 @@ router.delete('/users/:id', async (req, res, next) => {
             }
         }
 
-        const [taskResult, logResult, otpResult] = await Promise.all([
+        const [taskResult, logResult, otpResult, focusResult, notifResult, planResult] = await Promise.all([
             Task.deleteMany({ user: targetUser._id }),
             ActivityLog.deleteMany({ user: targetUser._id }),
-            OtpChallenge.deleteMany({ user: targetUser._id })
+            OtpChallenge.deleteMany({ user: targetUser._id }),
+            FocusSession.deleteMany({ user: targetUser._id }),
+            Notification.deleteMany({ user: targetUser._id }),
+            StudyPlan.deleteMany({ user: targetUser._id })
         ]);
 
-        await disconnectUserSockets(targetUser._id);
-        await targetUser.deleteOne();
+        await Promise.all([
+            disconnectUserSockets(targetUser._id),
+            invalidateUserTaskStatsCache(targetUser._id),
+            invalidateUserAnalyticsCache(targetUser._id),
+            invalidateUserFocusCache(targetUser._id)
+        ]);
 
         return res.json({
             success: true,
@@ -384,7 +460,10 @@ router.delete('/users/:id', async (req, res, next) => {
                 tasksDeleted: taskResult.deletedCount || 0,
                 attachmentsDeleted,
                 logsDeleted: logResult.deletedCount || 0,
-                challengesDeleted: otpResult.deletedCount || 0
+                challengesDeleted: otpResult.deletedCount || 0,
+                focusSessionsDeleted: focusResult.deletedCount || 0,
+                notificationsDeleted: notifResult.deletedCount || 0,
+                studyPlansDeleted: planResult.deletedCount || 0
             }
         });
     } catch (error) {

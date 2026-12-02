@@ -112,15 +112,18 @@ async function runUnitChecks() {
         unscheduledTasks: [],
         warnings: []
     });
-    assert.strictEqual(validPlan.validateSync(), undefined, 'Valid StudyPlan should pass validation');
+    await validPlan.validate();
 
     const invalidPlan = new StudyPlan({
         user: new mongoose.Types.ObjectId(),
         mode: 'invalid-mode',
         availableMinutes: 5
     });
-    const invalidErr = invalidPlan.validateSync();
-    assert(invalidErr && invalidErr.errors.mode, 'Invalid StudyPlan mode should fail validation');
+    await assert.rejects(
+        () => invalidPlan.validate(),
+        (err) => Boolean(err && err.errors && err.errors.mode),
+        'Invalid StudyPlan mode should fail validation'
+    );
 
     const indexes = StudyPlan.schema.indexes();
     const hasUserCreatedIdx = indexes.some(([fields]) => fields.user === 1 && fields.createdAt === -1);
@@ -202,7 +205,7 @@ async function runUnitChecks() {
         assert(typeof aiRoutes.aiRateLimiter === 'function', 'aiRoutes must export aiRateLimiter');
         const postHandlers = getRouteHandlers(aiRoutes, 'post', '/generate-plan');
         const userToken = jwt.sign(
-            { id: new mongoose.Types.ObjectId().toString(), role: 'student', tokenType: 'access' },
+            { id: new mongoose.Types.ObjectId().toString(), role: 'student', tokenType: 'access', otpVerified: true },
             secret,
             { expiresIn: '10m' }
         );
@@ -332,8 +335,8 @@ async function runIntegrationChecks() {
         });
 
         const secret = process.env.JWT_SECRET;
-        const tokenA = jwt.sign({ id: userA._id.toString(), role: 'student', tokenType: 'access' }, secret, { expiresIn: '10m' });
-        const tokenB = jwt.sign({ id: userB._id.toString(), role: 'student', tokenType: 'access' }, secret, { expiresIn: '10m' });
+        const tokenA = jwt.sign({ id: userA._id.toString(), role: 'student', tokenType: 'access', otpVerified: true }, secret, { expiresIn: '10m' });
+        const tokenB = jwt.sign({ id: userB._id.toString(), role: 'student', tokenType: 'access', otpVerified: true }, secret, { expiresIn: '10m' });
 
         // Mock FastAPI response if local FastAPI is not running
         let liveFastApi = false;

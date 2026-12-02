@@ -46,7 +46,7 @@ router.get('/', async (req, res, next) => {
         const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 15));
         const unreadOnly = String(req.query.unreadOnly || '').toLowerCase() === 'true';
 
-        const filter = { user: req.user.id };
+        const filter = { user: req.user.id, dismissed: { $ne: true } };
         if (unreadOnly) filter.read = false;
 
         const skip = (page - 1) * limit;
@@ -99,7 +99,7 @@ router.patch('/read-all', async (req, res, next) => {
 
         const now = new Date();
         await Notification.updateMany(
-            { user: req.user.id, read: false },
+            { user: req.user.id, read: false, dismissed: { $ne: true } },
             { $set: { read: true, readAt: now } }
         );
 
@@ -122,7 +122,7 @@ router.patch('/:id/read', async (req, res, next) => {
         const notif = await Notification.findOneAndUpdate(
             { _id: req.params.id, user: req.user.id },
             { $set: { read: true, readAt: new Date() } },
-            { new: true }
+            { returnDocument: 'after' }
         );
 
         if (!notif) {
@@ -151,18 +151,29 @@ router.delete('/:id', async (req, res, next) => {
             return res.status(400).json({ success: false, error: 'Invalid notification ID' });
         }
 
-        const deleted = await Notification.findOneAndDelete({
+        const existing = await Notification.findOne({
             _id: req.params.id,
-            user: req.user.id
+            user: req.user.id,
+            dismissed: { $ne: true }
         });
 
-        if (!deleted) {
+        if (!existing) {
             return res.status(404).json({ success: false, error: 'Notification not found' });
+        }
+
+        // Preserve deadline dedupeKey record as dismissed so deleted reminders do not regenerate
+        if (existing.type === 'deadline_upcoming' || existing.type === 'task_overdue') {
+            existing.dismissed = true;
+            existing.read = true;
+            existing.readAt = existing.readAt || new Date();
+            await existing.save();
+        } else {
+            await existing.deleteOne();
         }
 
         const unreadCount = await getUnreadCount(req.user.id);
         emitToUser(req.user.id, 'notification:deleted', {
-            id: String(deleted._id),
+            id: String(existing._id),
             unreadCount
         });
 

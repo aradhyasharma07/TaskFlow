@@ -243,7 +243,7 @@ async function runUnitChecks() {
 
         const summaryHandlers = getRouteHandlers(reportRoutes, 'get', '/summary');
         const userToken = jwt.sign(
-            { id: new mongoose.Types.ObjectId().toString(), role: 'student', tokenType: 'access' },
+            { id: new mongoose.Types.ObjectId().toString(), role: 'student', tokenType: 'access', otpVerified: true },
             secret,
             { expiresIn: '10m' }
         );
@@ -347,8 +347,8 @@ async function runIntegrationChecks() {
         ]);
 
         const secret = process.env.JWT_SECRET;
-        const tokenA = jwt.sign({ id: userA._id.toString(), role: 'student', tokenType: 'access' }, secret, { expiresIn: '10m' });
-        const tokenB = jwt.sign({ id: userB._id.toString(), role: 'student', tokenType: 'access' }, secret, { expiresIn: '10m' });
+        const tokenA = jwt.sign({ id: userA._id.toString(), role: 'student', tokenType: 'access', otpVerified: true }, secret, { expiresIn: '10m' });
+        const tokenB = jwt.sign({ id: userB._id.toString(), role: 'student', tokenType: 'access', otpVerified: true }, secret, { expiresIn: '10m' });
 
         const summaryHandlers = getRouteHandlers(reportRoutes, 'get', '/summary');
         const csvHandlers = getRouteHandlers(reportRoutes, 'get', '/export/csv');

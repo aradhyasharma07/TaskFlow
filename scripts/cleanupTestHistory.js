@@ -7,8 +7,8 @@
  * Usage (Dry-Run - default):
  *   node scripts/cleanupTestHistory.js --email student@example.com
  *
- * Usage (Explicit Deletion after reviewing dry-run IDs):
- *   node scripts/cleanupTestHistory.js --email student@example.com --execute --ids <id1,id2,...> --confirm student@example.com
+ * Usage (Explicit Deletion after reviewing dry-run DB & IDs):
+ *   node scripts/cleanupTestHistory.js --email student@example.com --execute --db <dbName> --ids <id1,id2,...> --confirm student@example.com
  *
  * Safety Guarantees:
  *   - Disables Mongoose autoIndex and autoCreate so dry-run never mutates schema/collections
@@ -46,7 +46,8 @@ function parseArgs(argv) {
         email: '',
         execute: false,
         ids: [],
-        confirm: ''
+        confirm: '',
+        db: ''
     };
 
     for (let i = 0; i < argv.length; i += 1) {
@@ -58,6 +59,11 @@ function parseArgs(argv) {
             args.email = token.slice('--email='.length).trim().toLowerCase();
         } else if (token === '--execute') {
             args.execute = true;
+        } else if (token === '--db' && argv[i + 1]) {
+            args.db = String(argv[i + 1]).trim();
+            i += 1;
+        } else if (token.startsWith('--db=')) {
+            args.db = token.slice('--db='.length).trim();
         } else if (token === '--ids' && argv[i + 1]) {
             args.ids = String(argv[i + 1])
                 .split(',')
@@ -268,11 +274,15 @@ async function run() {
         if (!args.execute) {
             console.log('\nDry-run complete. No records were modified or deleted.');
             console.log('To delete specific records after review, run:');
-            console.log(`  node scripts/cleanupTestHistory.js --email ${targetUser.email} --execute --ids <comma-separated-ids> --confirm ${targetUser.email}`);
+            console.log(`  node scripts/cleanupTestHistory.js --email ${targetUser.email} --execute --db ${mongoose.connection.name} --ids <comma-separated-ids> --confirm ${targetUser.email}`);
             return;
         }
 
         // Explicit deletion validation
+        if (!args.db || args.db !== mongoose.connection.name) {
+            console.error(`Error: --db must explicitly match connected database "${mongoose.connection.name}". Aborting.`);
+            process.exit(1);
+        }
         if (args.confirm !== targetUser.email) {
             console.error(`Error: --confirm must exactly match "${targetUser.email}". Aborting.`);
             process.exit(1);

@@ -251,7 +251,8 @@ router.post('/verify-otp', authRateLimiter, validateOtpVerifyInput, async (req, 
             id: user._id,
             email: user.email,
             name: user.name,
-            role: user.role
+            role: user.role,
+            otpVerified: true
         });
 
         return res.json({

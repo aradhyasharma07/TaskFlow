@@ -43,8 +43,8 @@ async function authenticateSocket(socket, next) {
         }
 
         const decoded = jwt.verify(rawToken, secret);
-        if (!decoded || decoded.tokenType !== 'access' || !decoded.id) {
-            return next(new Error('Invalid authorization token scope.'));
+        if (!decoded || decoded.tokenType !== 'access' || decoded.otpVerified !== true || !decoded.id) {
+            return next(new Error('Invalid or unverified authorization token scope.'));
         }
 
         if (isMongoConnected()) {

@@ -8,15 +8,23 @@
 //   - Session middleware uses httpOnly, sameSite: 'lax', and secure in prod.
 // ==============================================================================
 
+const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
 
 const router = express.Router();
 
-const demoSessionSecret =
-    process.env.SESSION_SECRET ||
-    process.env.JWT_SECRET ||
-    'taskflow_academic_demo_session_secret';
+let demoSessionSecret =
+    (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim()) ||
+    (process.env.JWT_SECRET && process.env.JWT_SECRET.trim()) ||
+    '';
+
+if (!demoSessionSecret) {
+    if (process.env.NODE_ENV === 'production') {
+        throw new Error('FATAL SECURITY ERROR: SESSION_SECRET or JWT_SECRET is required in production mode.');
+    }
+    demoSessionSecret = crypto.randomBytes(32).toString('hex');
+}
 
 const demoSessionMiddleware = session({
     name: 'taskflow.demo.sid',

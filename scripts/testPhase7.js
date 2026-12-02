@@ -110,7 +110,7 @@ async function runUnitChecks() {
     process.env.JWT_SECRET = origSecret || 'phase7_unit_test_secret';
 
     // 1. Fail-closed auth when MongoDB is disconnected across development, production & test
-    const accessTok = generateToken({ id: '507f1f77bcf86cd799439011', email: 'a@b.com', role: 'admin' });
+    const accessTok = generateToken({ id: '507f1f77bcf86cd799439011', email: 'a@b.com', role: 'admin', otpVerified: true });
 
     for (const envName of ['development', 'production']) {
         process.env.NODE_ENV = envName;

@@ -76,6 +76,10 @@ const userSchema = new mongoose.Schema(
             type: Date,
             default: null
         },
+        otpVerifiedAt: {
+            type: Date,
+            default: null
+        },
         otpSecurity: {
             windowStart: { type: Date, default: null },
             issuedInWindow: { type: Number, default: 0, min: 0 },

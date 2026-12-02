@@ -20,6 +20,7 @@ const { validateTaskInput } = require('../middleware/validate');
 const { verifyToken } = require('../middleware/auth');
 const { isMongoConnected } = require('../config/db');
 const { recordActivity } = require('../services/activityService');
+const { dismissTaskDeadlineNotifications } = require('../services/notificationService');
 const {
     buildUserCacheKey,
     getJson,
@@ -254,7 +255,10 @@ router.put('/:id', validateTaskInput, async (req, res, next) => {
             updatedTask.dueDate !== prevDueDate;
 
         if (!wasCompleted && isNowCompleted) {
-            await recordActivity({ userId: req.user.id, action: 'task_completed', task: updatedTask });
+            await Promise.all([
+                recordActivity({ userId: req.user.id, action: 'task_completed', task: updatedTask }),
+                dismissTaskDeadlineNotifications(req.user.id, updatedTask._id)
+            ]);
         } else if (wasCompleted && !isNowCompleted) {
             await recordActivity({ userId: req.user.id, action: 'task_reopened', task: updatedTask });
         }
@@ -284,11 +288,14 @@ router.delete('/:id', async (req, res, next) => {
             return res.status(404).json({ success: false, error: 'Task not found' });
         }
 
-        await recordActivity({
-            userId: req.user.id,
-            action: 'task_deleted',
-            task
-        });
+        await Promise.all([
+            recordActivity({
+                userId: req.user.id,
+                action: 'task_deleted',
+                task
+            }),
+            dismissTaskDeadlineNotifications(req.user.id, task._id)
+        ]);
         await task.deleteOne();
         await Promise.all([
             invalidateUserTaskStatsCache(req.user.id),

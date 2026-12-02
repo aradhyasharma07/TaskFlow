@@ -67,12 +67,34 @@ app.use(
 );
 
 // ===== CORE MIDDLEWARE =====
-app.use(cors());
+const allowedCorsOrigins = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+const corsOptions = allowedCorsOrigins.length > 0
+    ? {
+        origin(origin, callback) {
+            if (!origin || allowedCorsOrigins.includes(origin)) {
+                return callback(null, true);
+            }
+            return callback(new Error('Not allowed by CORS policy'));
+        },
+        credentials: true
+    }
+    : {};
+
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLogger);
 
 // ===== EXPLICIT PUBLIC STATIC & ACADEMIC DEMO ALLOWLIST =====
+function areAcademicDemosEnabled() {
+    if (process.env.NODE_ENV !== 'production') return true;
+    return String(process.env.ENABLE_ACADEMIC_DEMOS || '').toLowerCase() === 'true';
+}
+
 const LEGACY_DEMO_FILES = new Map([
     ['/legacy', path.join(__dirname, 'index.html')],
     ['/legacy.html', path.join(__dirname, 'index.html')],
@@ -82,6 +104,9 @@ const LEGACY_DEMO_FILES = new Map([
 ]);
 
 app.get(['/legacy', '/legacy.html', '/style.css', '/script.js', '/demo-advanced-js.html'], (req, res, next) => {
+    if (!areAcademicDemosEnabled()) {
+        return res.status(404).json({ success: false, error: 'Not found' });
+    }
     const filePath = LEGACY_DEMO_FILES.get(req.path);
     if (filePath && fs.existsSync(filePath)) {
         return res.sendFile(filePath);
@@ -127,7 +152,12 @@ app.get('/api-docs.json', (req, res) => res.json(openApiSpec));
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
 // ===== ISOLATED ACADEMIC DEMOS (EJS & EXPRESS SESSION) =====
-app.use('/demos', academicDemoRoutes);
+app.use('/demos', (req, res, next) => {
+    if (!areAcademicDemosEnabled()) {
+        return res.status(404).json({ success: false, error: 'Academic demos are disabled in production' });
+    }
+    return academicDemoRoutes(req, res, next);
+});
 
 // ===== VERSIONED & BACKWARD-COMPATIBLE API MOUNTING (/api/v1 & /api) =====
 function mountApiRoutes(prefix) {

@@ -19,6 +19,11 @@ function getMaxWelcomeAttempts() {
     return Number.isFinite(val) && val > 0 ? Math.floor(val) : 3;
 }
 
+function getStaleSendingMs() {
+    const val = Number(process.env.WELCOME_EMAIL_STALE_SENDING_MS);
+    return Number.isFinite(val) && val > 0 ? val : 5 * 60 * 1000;
+}
+
 async function sendWelcomeEmailIfEligible(user) {
     if (!user || !user._id) {
         return { sent: false, skipped: true };
@@ -26,13 +31,23 @@ async function sendWelcomeEmailIfEligible(user) {
 
     const maxAttempts = getMaxWelcomeAttempts();
     const now = new Date();
+    const staleBefore = new Date(now.getTime() - getStaleSendingMs());
 
     try {
         const claimed = await User.findOneAndUpdate(
             {
                 _id: user._id,
-                'welcomeEmail.status': { $in: ['pending', 'failed'] },
-                'welcomeEmail.attempts': { $lt: maxAttempts }
+                'welcomeEmail.attempts': { $lt: maxAttempts },
+                $or: [
+                    { 'welcomeEmail.status': { $in: ['pending', 'failed'] } },
+                    {
+                        'welcomeEmail.status': 'sending',
+                        $or: [
+                            { 'welcomeEmail.lastAttemptAt': { $lt: staleBefore } },
+                            { 'welcomeEmail.lastAttemptAt': null }
+                        ]
+                    }
+                ]
             },
             {
                 $set: {
@@ -41,7 +56,7 @@ async function sendWelcomeEmailIfEligible(user) {
                 },
                 $inc: { 'welcomeEmail.attempts': 1 }
             },
-            { new: true }
+            { returnDocument: 'after' }
         );
 
         if (!claimed) {

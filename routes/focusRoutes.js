@@ -156,8 +156,6 @@ router.get('/stats', async (req, res, next) => {
 // POST /api/focus/sessions
 router.post('/sessions', async (req, res, next) => {
     try {
-        if (!ensureDatabase(res)) return;
-
         const { mode, durationMinutes, startedAt, clientSessionKey, taskId } = req.body || {};
 
         if (!mode || !FOCUS_MODES.includes(mode)) {
@@ -182,13 +180,36 @@ router.post('/sessions', async (req, res, next) => {
             });
         }
 
-        const parsedStart = startedAt ? new Date(startedAt) : new Date(Date.now() - duration * 60 * 1000);
+        const nowMs = Date.now();
+        const parsedStart = startedAt ? new Date(startedAt) : new Date(nowMs - duration * 60 * 1000);
         if (Number.isNaN(parsedStart.getTime())) {
             return res.status(400).json({
                 success: false,
                 error: 'Invalid startedAt timestamp'
             });
         }
+
+        const startMs = parsedStart.getTime();
+        if (startMs > nowMs + 60 * 1000) {
+            return res.status(400).json({
+                success: false,
+                error: 'startedAt cannot be in the future'
+            });
+        }
+        if (nowMs - startMs > 24 * 60 * 60 * 1000) {
+            return res.status(400).json({
+                success: false,
+                error: 'startedAt cannot be older than 24 hours'
+            });
+        }
+        if (startedAt && nowMs - startMs < Math.max(0, duration * 60 * 1000 - 30 * 1000)) {
+            return res.status(400).json({
+                success: false,
+                error: 'Elapsed time since startedAt is inconsistent with durationMinutes'
+            });
+        }
+
+        if (!ensureDatabase(res)) return;
 
         // Optional task linking: must belong to authenticated user
         let linkedTask = null;
