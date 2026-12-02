@@ -1,28 +1,29 @@
 /**
- * Phase 8B: Safe Account-Specific Test History Cleanup CLI
+ * Phase 8B / 9C: Reusable Account-Specific Test History Cleanup CLI
  *
- * Strictly scoped to a single explicitly supplied user account (`--email`).
+ * Strictly scoped to a single explicitly supplied user account (`--email`)
+ * and explicitly supplied test task titles (`--titles` / `--title`).
  * Defaults to read-only dry-run mode.
  *
  * Usage (Dry-Run - default):
- *   node scripts/cleanupTestHistory.js --email student@example.com
+ *   node scripts/cleanupTestHistory.js --email student@example.com --titles "asdfghjkl,123456789"
+ *
+ * Usage (Legacy Phase 8B titles backwards-compatible flag):
+ *   node scripts/cleanupTestHistory.js --email student@example.com --legacy-titles
  *
  * Usage (Explicit Deletion after reviewing dry-run DB & IDs):
- *   node scripts/cleanupTestHistory.js --email student@example.com --execute --db <dbName> --ids <id1,id2,...> --confirm student@example.com
- *
- * Safety Guarantees:
- *   - Disables Mongoose autoIndex and autoCreate so dry-run never mutates schema/collections
- *   - Preserves genuine login history (`action: 'login_verified'`)
- *   - Never deletes User, Task, or authentication records
- *   - Never deletes records owned by any other user
- *   - Backs up explicitly selected records to JSON before deletion
- *   - Invalidates only the target user's Redis cache keys (never flushes Redis)
+ *   node scripts/cleanupTestHistory.js --email student@example.com --titles "asdfghjkl,123456789" --execute --db <dbName> --ids <id1,id2,...> --confirm student@example.com
  */
 
+const dns = require('dns');
 const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+
+if (String(process.env.MONGO_URI || process.env.MONGODB_URI || '').startsWith('mongodb+srv://')) {
+    dns.setServers(['8.8.8.8', '8.8.4.4']);
+}
 
 mongoose.set('autoIndex', false);
 mongoose.set('autoCreate', false);
@@ -39,11 +40,13 @@ const {
     invalidateUserFocusCache
 } = require('../services/cacheService');
 
-const CONFIRMED_TEST_TASK_TITLES = new Set(['asdfg', 'dsa', '1234567890']);
+const LEGACY_PHASE8B_TITLES = ['asdfg', 'dsa', '1234567890'];
 
 function parseArgs(argv) {
     const args = {
         email: '',
+        titles: [],
+        legacyTitles: false,
         execute: false,
         ids: [],
         confirm: '',
@@ -57,6 +60,25 @@ function parseArgs(argv) {
             i += 1;
         } else if (token.startsWith('--email=')) {
             args.email = token.slice('--email='.length).trim().toLowerCase();
+        } else if ((token === '--titles' || token === '--title') && argv[i + 1]) {
+            const parts = String(argv[i + 1])
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean);
+            args.titles.push(...parts);
+            i += 1;
+        } else if (token.startsWith('--titles=')) {
+            const parts = token
+                .slice('--titles='.length)
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean);
+            args.titles.push(...parts);
+        } else if (token.startsWith('--title=')) {
+            const val = token.slice('--title='.length).trim();
+            if (val) args.titles.push(val);
+        } else if (token === '--legacy-titles') {
+            args.legacyTitles = true;
         } else if (token === '--execute') {
             args.execute = true;
         } else if (token === '--db' && argv[i + 1]) {
@@ -87,18 +109,13 @@ function parseArgs(argv) {
     return args;
 }
 
-function isConfirmedTestTaskTitle(title) {
-    if (!title || typeof title !== 'string') return false;
-    return CONFIRMED_TEST_TASK_TITLES.has(title.trim().toLowerCase());
-}
-
 function extractStudyPlanTitles(plan) {
     const titles = new Set();
     for (const item of plan.rankedTasks || []) {
         if (item && item.title) titles.add(String(item.title));
     }
     for (const block of plan.schedule || []) {
-        if (block && block.title && block.block_type !== 'break') {
+        if (block && block.title && block.block_type !== 'break' && block.type !== 'break') {
             titles.add(String(block.title));
         }
     }
@@ -110,39 +127,65 @@ function extractStudyPlanTitles(plan) {
 
 function printUsage() {
     console.error('Usage:');
-    console.error('  Dry-run: node scripts/cleanupTestHistory.js --email <account-email>');
-    console.error('  Execute: node scripts/cleanupTestHistory.js --email <account-email> --execute --ids <id1,id2> --confirm <account-email>');
+    console.error('  Dry-run: node scripts/cleanupTestHistory.js --email <account-email> --titles "title1,title2"');
+    console.error('  Execute: node scripts/cleanupTestHistory.js --email <account-email> --titles "title1,title2" --execute --db <dbName> --ids <id1,id2> --confirm <account-email>');
 }
 
-async function findCandidateRecords(userId) {
+async function findCandidateRecords(userId, targetTitlesSet) {
     const userObjectId = new mongoose.Types.ObjectId(userId);
-    const candidates = [];
+    const matched = [];
+    const uncertain = [];
 
-    // 1. FocusSession candidates: 1-minute custom session OR linked to confirmed test task titles
+    const isMatchedTitle = (title) => {
+        if (!title || typeof title !== 'string') return false;
+        return targetTitlesSet.has(title.trim().toLowerCase());
+    };
+
+    const findContainedTitle = (text) => {
+        if (!text || typeof text !== 'string') return null;
+        const lower = text.toLowerCase();
+        for (const t of targetTitlesSet) {
+            if (lower.includes(t)) return t;
+        }
+        return null;
+    };
+
+    // 1. FocusSession
     const sessions = await FocusSession.find({ user: userObjectId }).sort({ createdAt: -1 }).lean();
-    const candidateSessionIds = new Set();
+    const matchedSessionIds = new Set();
+    const uncertainSessionIds = new Set();
 
     for (const s of sessions) {
+        const isTestTaskTitle = isMatchedTitle(s.taskTitle);
         const isOneMinCustom = s.mode === 'custom' && Number(s.durationMinutes) === 1;
-        const isTestTaskTitle = isConfirmedTestTaskTitle(s.taskTitle);
+        const summary = s.taskTitle
+            ? `${s.mode} (${s.durationMinutes}m) - ${s.taskTitle}`
+            : `${s.mode} (${s.durationMinutes}m)`;
 
-        if (isOneMinCustom || isTestTaskTitle) {
-            candidateSessionIds.add(String(s._id));
-            candidates.push({
+        if (isTestTaskTitle) {
+            matchedSessionIds.add(String(s._id));
+            matched.push({
                 collection: 'focussessions',
-                model: FocusSession,
                 id: String(s._id),
                 createdAt: s.createdAt || s.completedAt,
-                title: s.taskTitle ? `${s.mode} (${s.durationMinutes}m) - ${s.taskTitle}` : `${s.mode} (${s.durationMinutes}m)`,
-                reason: isOneMinCustom
-                    ? '1-minute custom test focus session'
-                    : `Linked to confirmed test task title "${s.taskTitle}"`,
+                summary,
+                reason: `Linked to supplied test task title "${s.taskTitle}"`,
+                doc: s
+            });
+        } else if (isOneMinCustom) {
+            uncertainSessionIds.add(String(s._id));
+            uncertain.push({
+                collection: 'focussessions',
+                id: String(s._id),
+                createdAt: s.createdAt || s.completedAt,
+                summary,
+                reason: '1-minute custom focus session (not linked to supplied test task titles; verify before deleting)',
                 doc: s
             });
         }
     }
 
-    // 2. ActivityLog candidates (strictly exclude login_verified)
+    // 2. ActivityLog (strictly preserve login_verified)
     const logs = await ActivityLog.find({
         user: userObjectId,
         action: { $ne: 'login_verified' }
@@ -151,76 +194,112 @@ async function findCandidateRecords(userId) {
     for (const l of logs) {
         const snapTitle = l.taskSnapshot?.title || '';
         const metaSessionId = l.metadata?.focusSessionId ? String(l.metadata.focusSessionId) : '';
-        const isOneMinFocusLog =
-            l.action === 'focus_completed' &&
-            ((l.metadata?.mode === 'custom' && Number(l.metadata?.durationMinutes) === 1) ||
-                (metaSessionId && candidateSessionIds.has(metaSessionId)));
+        const summary = snapTitle
+            ? `${l.action}: ${snapTitle}`
+            : `${l.action} (${l.metadata?.mode || ''} ${l.metadata?.durationMinutes ?? ''}m)`.trim();
 
-        if (isConfirmedTestTaskTitle(snapTitle) || isOneMinFocusLog) {
-            candidates.push({
+        if (isMatchedTitle(snapTitle) || (metaSessionId && matchedSessionIds.has(metaSessionId))) {
+            matched.push({
                 collection: 'activitylogs',
-                model: ActivityLog,
                 id: String(l._id),
                 createdAt: l.createdAt,
-                title: snapTitle ? `${l.action}: ${snapTitle}` : `${l.action} (custom ${l.metadata?.durationMinutes ?? ''}m)`,
-                reason: isOneMinFocusLog
-                    ? 'Activity log for 1-minute custom test focus session'
-                    : `Activity log for deleted test task "${snapTitle}"`,
+                summary,
+                reason: isMatchedTitle(snapTitle)
+                    ? `Activity log for supplied test task "${snapTitle}"`
+                    : 'Activity log linked to matched test focus session',
+                doc: l
+            });
+        } else if (
+            l.action === 'focus_completed' &&
+            ((l.metadata?.mode === 'custom' && Number(l.metadata?.durationMinutes) === 1) ||
+                (metaSessionId && uncertainSessionIds.has(metaSessionId)))
+        ) {
+            uncertain.push({
+                collection: 'activitylogs',
+                id: String(l._id),
+                createdAt: l.createdAt,
+                summary,
+                reason: 'Activity log for 1-minute custom focus session (manual review recommended)',
                 doc: l
             });
         }
     }
 
-    // 3. Notification candidates
+    // 3. Notification
     const notifications = await Notification.find({ user: userObjectId }).sort({ createdAt: -1 }).lean();
     for (const n of notifications) {
         const linkedSession = n.focusSession ? String(n.focusSession) : '';
-        const text = `${n.title || ''} ${n.message || ''}`.toLowerCase();
-        const matchedTitle = [...CONFIRMED_TEST_TASK_TITLES].find((t) => text.includes(t));
-        const matchesOneMinCustom =
-            n.type === 'focus_completed' &&
-            (candidateSessionIds.has(linkedSession) || /\b1[\s-]?min(ute)?\b/i.test(text));
+        const text = `${n.title || ''} ${n.message || ''}`;
+        const containedTitle = findContainedTitle(text);
+        const summary = `${n.type}: ${n.title}`;
 
-        if (matchedTitle || matchesOneMinCustom || (linkedSession && candidateSessionIds.has(linkedSession))) {
-            candidates.push({
+        if (containedTitle || (linkedSession && matchedSessionIds.has(linkedSession))) {
+            matched.push({
                 collection: 'notifications',
-                model: Notification,
                 id: String(n._id),
                 createdAt: n.createdAt,
-                title: `${n.type}: ${n.title}`,
-                reason: matchedTitle
-                    ? `Notification referencing deleted test task "${matchedTitle}"`
-                    : 'Notification linked to 1-minute custom test focus session',
+                summary,
+                reason: containedTitle
+                    ? `Notification referencing supplied test task "${containedTitle}"`
+                    : 'Notification linked to matched test focus session',
+                doc: n
+            });
+        } else if (
+            n.type === 'focus_completed' &&
+            ((linkedSession && uncertainSessionIds.has(linkedSession)) || /\b1[\s-]?min(ute)?\b/i.test(text))
+        ) {
+            uncertain.push({
+                collection: 'notifications',
+                id: String(n._id),
+                createdAt: n.createdAt,
+                summary,
+                reason: 'Notification for 1-minute custom focus session (manual review recommended)',
                 doc: n
             });
         }
     }
 
-    // 4. StudyPlan candidates
+    // 4. StudyPlan
     const plans = await StudyPlan.find({ user: userObjectId }).sort({ createdAt: -1 }).lean();
     for (const p of plans) {
         const titles = extractStudyPlanTitles(p);
-        const matchedTitles = titles.filter((t) => isConfirmedTestTaskTitle(t));
-        const allTestTasks = titles.length > 0 && matchedTitles.length === titles.length;
+        const matchedTitles = titles.filter((t) => isMatchedTitle(t));
+        const summary = `StudyPlan (${p.mode}, ${p.availableMinutes}m) [${titles.join(', ') || 'empty'}]`;
 
-        if (matchedTitles.length > 0 || (titles.length === 0 && p.totalStudyMinutes === 0)) {
-            candidates.push({
+        if (matchedTitles.length > 0) {
+            matched.push({
                 collection: 'studyplans',
-                model: StudyPlan,
                 id: String(p._id),
                 createdAt: p.createdAt,
-                title: `StudyPlan (${p.mode}, ${p.availableMinutes}m) [${titles.join(', ') || 'empty'}]`,
-                reason: allTestTasks
-                    ? `Historical study plan containing only deleted test tasks (${matchedTitles.join(', ')})`
-                    : matchedTitles.length > 0
-                        ? `Historical study plan referencing deleted test task(s): ${matchedTitles.join(', ')}`
-                        : 'Empty historical test study plan',
+                summary,
+                reason: `Study plan referencing supplied test task(s): ${matchedTitles.join(', ')}`,
+                doc: p
+            });
+        } else if (titles.length === 0 && p.totalStudyMinutes === 0) {
+            uncertain.push({
+                collection: 'studyplans',
+                id: String(p._id),
+                createdAt: p.createdAt,
+                summary,
+                reason: 'Empty study plan with 0 study minutes (manual review recommended)',
                 doc: p
             });
         }
     }
 
-    return candidates;
+    return { matched, uncertain };
+}
+
+function printCandidateList(heading, list) {
+    console.log(`\n${heading} (${list.length}):`);
+    if (list.length === 0) {
+        console.log('  (none)');
+        return;
+    }
+    for (const item of list) {
+        const dateStr = item.createdAt ? new Date(item.createdAt).toISOString() : 'unknown-date';
+        console.log(`  - [${item.collection}] id=${item.id} | date=${dateStr} | ${item.summary} | Reason: ${item.reason}`);
+    }
 }
 
 async function run() {
@@ -230,6 +309,18 @@ async function run() {
         printUsage();
         process.exit(1);
     }
+
+    const effectiveTitles = args.titles.length > 0
+        ? args.titles
+        : (args.legacyTitles ? LEGACY_PHASE8B_TITLES : []);
+
+    if (effectiveTitles.length === 0) {
+        console.error('Error: Provide explicit test task titles via --titles "title1,title2" (or --legacy-titles).');
+        printUsage();
+        process.exit(1);
+    }
+
+    const targetTitlesSet = new Set(effectiveTitles.map((t) => t.trim().toLowerCase()).filter(Boolean));
 
     const uri = process.env.MONGO_URI || process.env.MONGODB_URI;
     if (!uri) {
@@ -246,6 +337,7 @@ async function run() {
         console.log('=== TaskFlow Account-Specific Test History Cleanup ===');
         console.log(`Mode: ${args.execute ? 'EXECUTE (explicit IDs required)' : 'READ-ONLY DRY-RUN'}`);
         console.log(`Database: ${mongoose.connection.name}`);
+        console.log(`Target Test Titles: ${[...targetTitlesSet].join(', ')}`);
 
         const targetUser = await User.findOne({ email: args.email })
             .select('_id name email role authProvider isActive createdAt')
@@ -258,27 +350,20 @@ async function run() {
 
         console.log(`Verified User: ${targetUser.name} <${targetUser.email}> (id=${targetUser._id}, role=${targetUser.role})`);
 
-        const candidates = await findCandidateRecords(targetUser._id);
-        console.log(`\nCandidate Records Found: ${candidates.length}`);
+        const { matched, uncertain } = await findCandidateRecords(targetUser._id, targetTitlesSet);
 
-        if (candidates.length === 0) {
-            console.log('No candidate historical test records matched for this account.');
-            return;
-        }
+        printCandidateList('Matched Test Records', matched);
+        printCandidateList('Uncertain Records (Manual Review Required)', uncertain);
 
-        for (const item of candidates) {
-            const dateStr = item.createdAt ? new Date(item.createdAt).toISOString() : 'unknown-date';
-            console.log(`  - [${item.collection}] id=${item.id} | date=${dateStr} | ${item.title} | Reason: ${item.reason}`);
-        }
+        const allCandidates = [...matched, ...uncertain];
 
         if (!args.execute) {
             console.log('\nDry-run complete. No records were modified or deleted.');
-            console.log('To delete specific records after review, run:');
-            console.log(`  node scripts/cleanupTestHistory.js --email ${targetUser.email} --execute --db ${mongoose.connection.name} --ids <comma-separated-ids> --confirm ${targetUser.email}`);
+            console.log('To delete explicitly reviewed IDs, run:');
+            console.log(`  node scripts/cleanupTestHistory.js --email ${targetUser.email} --titles "${[...targetTitlesSet].join(',')}" --execute --db ${mongoose.connection.name} --ids <comma-separated-ids> --confirm ${targetUser.email}`);
             return;
         }
 
-        // Explicit deletion validation
         if (!args.db || args.db !== mongoose.connection.name) {
             console.error(`Error: --db must explicitly match connected database "${mongoose.connection.name}". Aborting.`);
             process.exit(1);
@@ -292,7 +377,7 @@ async function run() {
             process.exit(1);
         }
 
-        const candidateById = new Map(candidates.map((c) => [c.id, c]));
+        const candidateById = new Map(allCandidates.map((c) => [c.id, c]));
         const selected = [];
         for (const id of args.ids) {
             if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -307,7 +392,6 @@ async function run() {
             selected.push(match);
         }
 
-        // Backup explicitly selected records before deletion
         const backupDir = path.join(__dirname, '..', 'backups');
         fs.mkdirSync(backupDir, { recursive: true });
         const safeEmail = targetUser.email.replace(/[^a-z0-9._-]/gi, '_');
@@ -330,7 +414,6 @@ async function run() {
         fs.writeFileSync(backupPath, JSON.stringify(backupPayload, null, 2), 'utf8');
         console.log(`\nBackup written: ${backupPath} (${selected.length} record(s))`);
 
-        // Delete explicitly selected records scoped strictly to targetUser._id
         const groupedIds = {
             activitylogs: [],
             focussessions: [],
@@ -374,7 +457,6 @@ async function run() {
 
         console.log('Deletion summary:', deletionSummary);
 
-        // Invalidate only the affected user's Redis cache keys (never flush Redis)
         if (process.env.REDIS_URL) {
             await connectRedis();
             if (isRedisConnected()) {

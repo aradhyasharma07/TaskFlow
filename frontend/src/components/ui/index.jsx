@@ -3,7 +3,7 @@
 // File: frontend/src/components/ui/index.jsx
 // ==============================================================================
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -101,13 +101,63 @@ export function Alert({ variant = 'info', className = '', children, ...props }) 
 }
 
 export function Modal({ open, onClose, title, children, className = '' }) {
+  const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
   useEffect(() => {
     if (!open) return undefined;
+    previousFocusRef.current = document.activeElement;
+
+    const container = dialogRef.current;
+    if (container) {
+      const preferred = container.querySelector(
+        'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])'
+      );
+      if (preferred) {
+        preferred.focus();
+      } else {
+        const focusable = container.querySelectorAll(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length > 0) {
+          focusable[0].focus();
+        } else {
+          container.focus();
+        }
+      }
+    }
+
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && onClose) onClose();
+      if (e.key === 'Escape' && onClose) {
+        onClose();
+        return;
+      }
+      if (e.key === 'Tab' && container) {
+        const focusable = Array.from(
+          container.querySelectorAll(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
+
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
+        previousFocusRef.current.focus();
+      }
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -121,18 +171,20 @@ export function Modal({ open, onClose, title, children, className = '' }) {
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className={`panel-card modal-card ${className}`.trim()}
         role="dialog"
         aria-modal="true"
         aria-label={title || 'Dialog'}
       >
         {(title || onClose) && (
-          <div className="panel-header" style={{ marginBottom: '1rem' }}>
-            {title && <h3>{title}</h3>}
+          <div className="panel-header modal-header">
+            {title && <h3 className="modal-title">{title}</h3>}
             {onClose && (
               <button
                 type="button"
-                className="btn-icon"
+                className="btn-icon modal-close-btn"
                 onClick={onClose}
                 aria-label="Close dialog"
               >
@@ -141,7 +193,7 @@ export function Modal({ open, onClose, title, children, className = '' }) {
             )}
           </div>
         )}
-        {children}
+        <div className="modal-body">{children}</div>
       </div>
     </div>
   );
