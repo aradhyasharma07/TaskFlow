@@ -26,7 +26,6 @@ import AIPlannerPage from './pages/AIPlannerPage';
 import SettingsPage from './pages/SettingsPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminUsersPage from './pages/AdminUsersPage';
-import PlaceholderPage from './pages/PlaceholderPage';
 
 export default function App() {
   const [darkMode, setDarkMode] = useState(() => {
@@ -39,7 +38,11 @@ export default function App() {
   }, [darkMode]);
 
   const toggleTheme = () => setDarkMode((prev) => !prev);
-  const routerBase = (import.meta.env.BASE_URL || '/').replace(/\/$/, '') || '/';
+  const routerBase =
+    typeof window !== 'undefined' &&
+    (window.location.pathname === '/app' || window.location.pathname.startsWith('/app/'))
+      ? '/app'
+      : '/';
 
   return (
     <AuthProvider>

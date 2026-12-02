@@ -72,30 +72,49 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLogger);
 
-// ===== EXPLICIT PUBLIC STATIC ALLOWLIST =====
-const PUBLIC_ROOT_FILES = new Map([
-    ['/', path.join(__dirname, 'index.html')],
-    ['/index.html', path.join(__dirname, 'index.html')],
+// ===== EXPLICIT PUBLIC STATIC & ACADEMIC DEMO ALLOWLIST =====
+const LEGACY_DEMO_FILES = new Map([
+    ['/legacy', path.join(__dirname, 'index.html')],
+    ['/legacy.html', path.join(__dirname, 'index.html')],
     ['/style.css', path.join(__dirname, 'style.css')],
     ['/script.js', path.join(__dirname, 'script.js')],
     ['/demo-advanced-js.html', path.join(__dirname, 'demo-advanced-js.html')]
 ]);
 
-app.get(['/', '/index.html', '/style.css', '/script.js', '/demo-advanced-js.html'], (req, res, next) => {
-    const filePath = PUBLIC_ROOT_FILES.get(req.path);
+app.get(['/legacy', '/legacy.html', '/style.css', '/script.js', '/demo-advanced-js.html'], (req, res, next) => {
+    const filePath = LEGACY_DEMO_FILES.get(req.path);
     if (filePath && fs.existsSync(filePath)) {
         return res.sendFile(filePath);
     }
     next();
 });
 
+// Built React SPA at / and /app (plus explicit client-side deep links)
+const reactDistPath = path.join(__dirname, 'frontend', 'dist');
+app.use('/assets', express.static(path.join(reactDistPath, 'assets')));
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
 app.use('/team', express.static(path.join(__dirname, 'team')));
+app.use('/app', express.static(reactDistPath, { index: false }));
 
-// Built React SPA at /app (and client-side routes)
-const reactDistPath = path.join(__dirname, 'frontend', 'dist');
-app.use('/app', express.static(reactDistPath));
-app.get(/^\/app(\/.*)?$/, (req, res, next) => {
+const REACT_SPA_ROUTES = [
+    '/',
+    '/login',
+    '/register',
+    '/verify-otp',
+    '/tasks',
+    '/calendar',
+    '/history',
+    '/analytics',
+    '/reports',
+    '/focus',
+    '/notifications',
+    '/assistant',
+    '/settings',
+    /^\/admin(\/.*)?$/,
+    /^\/app(\/.*)?$/
+];
+
+app.get(REACT_SPA_ROUTES, (req, res, next) => {
     const indexPath = path.join(reactDistPath, 'index.html');
     if (fs.existsSync(indexPath)) {
         return res.sendFile(indexPath);
