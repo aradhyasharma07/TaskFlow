@@ -500,6 +500,60 @@ const openApiSpec = {
                 security: [{ bearerAuth: [] }],
                 responses: { 200: { description: 'Model metadata' }, 503: { description: 'AI service unavailable' } }
             }
+        },
+        '/reports/summary': {
+            get: {
+                tags: ['Reports'],
+                summary: 'Get filtered task statistics and preview records for the authenticated user',
+                security: [{ bearerAuth: [] }],
+                parameters: [
+                    { name: 'status', in: 'query', schema: { type: 'string', enum: ['all', 'completed', 'pending', 'overdue'] } },
+                    { name: 'priority', in: 'query', schema: { type: 'string', enum: ['all', 'high', 'medium', 'low'] } },
+                    { name: 'from', in: 'query', schema: { type: 'string', example: '2026-12-01' } },
+                    { name: 'to', in: 'query', schema: { type: 'string', example: '2026-12-31' } }
+                ],
+                responses: {
+                    200: { description: 'Filtered report summary and task list' },
+                    400: { description: 'Invalid filter parameter' },
+                    401: { description: 'Unauthorized or pending OTP' }
+                }
+            }
+        },
+        '/reports/export/csv': {
+            get: {
+                tags: ['Reports'],
+                summary: 'Download filtered tasks as a formula-safe UTF-8 CSV attachment',
+                security: [{ bearerAuth: [] }],
+                parameters: [
+                    { name: 'status', in: 'query', schema: { type: 'string', enum: ['all', 'completed', 'pending', 'overdue'] } },
+                    { name: 'priority', in: 'query', schema: { type: 'string', enum: ['all', 'high', 'medium', 'low'] } },
+                    { name: 'from', in: 'query', schema: { type: 'string' } },
+                    { name: 'to', in: 'query', schema: { type: 'string' } }
+                ],
+                responses: {
+                    200: { description: 'CSV file attachment' },
+                    400: { description: 'Invalid filter parameter' },
+                    429: { description: 'Export rate limit exceeded' }
+                }
+            }
+        },
+        '/reports/export/pdf': {
+            get: {
+                tags: ['Reports'],
+                summary: 'Download filtered tasks and statistics as a paginated PDF report',
+                security: [{ bearerAuth: [] }],
+                parameters: [
+                    { name: 'status', in: 'query', schema: { type: 'string', enum: ['all', 'completed', 'pending', 'overdue'] } },
+                    { name: 'priority', in: 'query', schema: { type: 'string', enum: ['all', 'high', 'medium', 'low'] } },
+                    { name: 'from', in: 'query', schema: { type: 'string' } },
+                    { name: 'to', in: 'query', schema: { type: 'string' } }
+                ],
+                responses: {
+                    200: { description: 'PDF file attachment' },
+                    400: { description: 'Invalid filter parameter' },
+                    429: { description: 'Export rate limit exceeded' }
+                }
+            }
         }
     }
 };

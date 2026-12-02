@@ -1977,3 +1977,75 @@ body {
   border-style: dashed;
   opacity: 0.9;
 }
+
+
+/* ==============================================================================
+   Phase 8A: Task Reports & Export Styles
+   ============================================================================== */
+
+.reports-export-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.reports-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+.reports-reset-wrap {
+  display: flex;
+  align-items: flex-end;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.data-table th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.status-pill.completed {
+  background: var(--color-success-light);
+  color: #047857;
+}
+
+.status-pill.pending {
+  background: var(--color-info-light);
+  color: #1d4ed8;
+}
+
+.status-pill.overdue {
+  background: var(--color-danger-light);
+  color: #b91c1c;
+}

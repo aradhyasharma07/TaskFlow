@@ -118,6 +118,14 @@
         { "name": "Admin Stats", "request": { "method": "GET", "url": "{{baseUrl}}/admin/stats" } },
         { "name": "Admin List Users", "request": { "method": "GET", "url": "{{baseUrl}}/admin/users?page=1&limit=10" } }
       ]
+    },
+    {
+      "name": "Reports & Exports",
+      "item": [
+        { "name": "Report Summary", "request": { "method": "GET", "url": "{{baseUrl}}/reports/summary?status=all&priority=all" } },
+        { "name": "Export CSV", "request": { "method": "GET", "url": "{{baseUrl}}/reports/export/csv?status=all&priority=all" } },
+        { "name": "Export PDF", "request": { "method": "GET", "url": "{{baseUrl}}/reports/export/pdf?status=all&priority=all" } }
+      ]
     }
   ]
 }

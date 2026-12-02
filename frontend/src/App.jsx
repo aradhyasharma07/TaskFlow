@@ -19,6 +19,7 @@ import TasksPage from './pages/TasksPage';
 import CalendarPage from './pages/CalendarPage';
 import HistoryPage from './pages/HistoryPage';
 import AnalyticsPage from './pages/AnalyticsPage';
+import ReportsPage from './pages/ReportsPage';
 import FocusZonePage from './pages/FocusZonePage';
 import NotificationsPage from './pages/NotificationsPage';
 import AIPlannerPage from './pages/AIPlannerPage';
@@ -82,6 +83,7 @@ export default function App() {
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="history" element={<HistoryPage />} />
             <Route path="analytics" element={<AnalyticsPage />} />
+            <Route path="reports" element={<ReportsPage />} />
             <Route path="focus" element={<FocusZonePage />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="assistant" element={<AIPlannerPage />} />
