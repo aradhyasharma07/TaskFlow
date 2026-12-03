@@ -93,14 +93,14 @@ export default function AuthLayout({ darkMode, toggleTheme, children }) {
             angle={55}
             flow={0.8}
             silk={0.35}
-            grainAmount={0.08}
+            grainAmount={0.015}
             type="linear"
             bands={1}
             softness={1}
             scale={1}
             speed={1}
-            grainSize={1.2}
-            grainAnimated={true}
+            grainSize={1}
+            grainAnimated={false}
             contrast={1}
             saturation={1}
             variation={0}
