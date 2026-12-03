@@ -1,7 +1,7 @@
 {
   "name": "taskflow",
   "version": "1.0.0",
-  "description": "TaskFlow - Student Task Management System (CHO FA2 Evaluation)",
+  "description": "TaskFlow - Full-Stack Student Task Management & Productivity Platform",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -27,7 +27,7 @@
     "jwt-auth"
   ],
   "author": "Aradhya, Aaryan, Gunit",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "bcryptjs": "^3.0.3",
