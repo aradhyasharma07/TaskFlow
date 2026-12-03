@@ -4024,11 +4024,17 @@ input[type="file"]::file-selector-button:hover {
 
 /* Aurora Workspace Background */
 .aurora-bg-layer {
-  position: absolute;
-  inset: 0;
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  margin-bottom: -100vh;
+  margin-bottom: -100dvh;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .aurora-container,

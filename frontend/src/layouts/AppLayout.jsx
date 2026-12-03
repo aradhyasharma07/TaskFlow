@@ -12,7 +12,6 @@ import {
   Calendar,
   CheckCircle2,
   CheckSquare,
-  ChevronDown,
   ChevronsUpDown,
   FileText,
   History,
@@ -20,13 +19,11 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
   Shield,
   Sparkles,
-  Sun,
   Timer
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -79,7 +76,7 @@ const ROUTE_META = {
   '/settings': { group: 'System', title: 'Settings' }
 };
 
-export default function AppLayout({ darkMode, toggleTheme }) {
+export default function AppLayout({ darkMode }) {
   const { user, logout } = useAuth();
   const { toast, clearTasks } = useTasks();
   const { unreadCount } = useNotifications();
@@ -88,16 +85,13 @@ export default function AppLayout({ darkMode, toggleTheme }) {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [sidebarUserMenuOpen, setSidebarUserMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
-  const profileMenuRef = useRef(null);
   const sidebarUserMenuRef = useRef(null);
 
   useEffect(() => {
     setMobileNavOpen(false);
-    setProfileMenuOpen(false);
     setSidebarUserMenuOpen(false);
   }, [location.pathname]);
 
@@ -110,9 +104,6 @@ export default function AppLayout({ darkMode, toggleTheme }) {
 
   useEffect(() => {
     function handleOutsideClick(e) {
-      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
-        setProfileMenuOpen(false);
-      }
       if (sidebarUserMenuRef.current && !sidebarUserMenuRef.current.contains(e.target)) {
         setSidebarUserMenuOpen(false);
       }
@@ -129,7 +120,6 @@ export default function AppLayout({ darkMode, toggleTheme }) {
   const routeMeta = ROUTE_META[location.pathname] || { group: 'Workspace', title: 'TaskFlow' };
   const userInitial = (user?.name || user?.email || 'S').charAt(0).toUpperCase();
   const roleLabel = user?.role === 'admin' ? 'Administrator' : 'Student';
-  const showAurora = !location.pathname.startsWith('/settings');
 
   return (
     <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
@@ -277,7 +267,7 @@ export default function AppLayout({ darkMode, toggleTheme }) {
       </aside>
 
       <div className="app-main-area">
-        {showAurora && <AuroraBackground darkMode={darkMode} />}
+        <AuroraBackground darkMode={darkMode} />
 
         <header className="topbar topbar-pro">
           <div className="topbar-left">
@@ -310,64 +300,6 @@ export default function AppLayout({ darkMode, toggleTheme }) {
                 <span className="topbar-bell-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
               )}
             </button>
-
-            <button
-              type="button"
-              className="btn-icon"
-              onClick={toggleTheme}
-              aria-label="Toggle Light/Dark Theme"
-              title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            >
-              {darkMode ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
-
-            <div className="profile-menu-wrapper" ref={profileMenuRef}>
-              <button
-                type="button"
-                className="profile-trigger-btn"
-                onClick={() => setProfileMenuOpen((prev) => !prev)}
-                aria-expanded={profileMenuOpen}
-                aria-haspopup="menu"
-              >
-                {user?.avatar ? (
-                  <img
-                    src={user.avatar}
-                    alt={user.name}
-                    className="topbar-avatar-img"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <span className="topbar-avatar-fallback">{userInitial}</span>
-                )}
-                <span className="profile-trigger-name">{user?.name || 'Student'}</span>
-                <ChevronDown size={14} className="profile-caret" aria-hidden="true" />
-              </button>
-
-              {profileMenuOpen && (
-                <div className="profile-dropdown" role="menu">
-                  <div className="profile-dropdown-header">
-                    <p className="profile-dropdown-name">{user?.name || 'Student'}</p>
-                    <p className="profile-dropdown-email">{user?.email}</p>
-                  </div>
-                  <button
-                    type="button"
-                    className="profile-dropdown-item"
-                    role="menuitem"
-                    onClick={() => navigate('/settings')}
-                  >
-                    <Settings size={15} aria-hidden="true" /> Settings
-                  </button>
-                  <button
-                    type="button"
-                    className="profile-dropdown-item profile-dropdown-danger"
-                    role="menuitem"
-                    onClick={handleLogout}
-                  >
-                    <LogOut size={15} aria-hidden="true" /> Logout
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
         </header>
 

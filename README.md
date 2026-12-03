@@ -23,7 +23,7 @@ TaskFlow is a full-stack student productivity web application designed to organi
 
 ## Key Features
 
-- **Theme-Matched Sidebar & Aurora Workspace:** Compact, rounded, collapsible grouped navigation with theme-matched surfaces (clean light sidebar in light mode, dark slate sidebar in dark mode), user profile menu, responsive mobile drawer, and a subtle WebGL2 Aurora workspace background (with CSS fallback and reduced-motion support).
+- **Theme-Matched Sidebar, Simplified Header & Global Aurora Background:** Compact, rounded, collapsible grouped navigation with theme-matched surfaces (clean light sidebar in light mode, dark slate sidebar in dark mode), sidebar footer profile/logout menu, responsive mobile drawer, a streamlined topbar focused on navigation and notifications (with theme switching in Settings), and the official React Bits WebGL2 Aurora background rendered persistently across the authenticated workspace (with cursor interaction, reduced-motion support, hidden-tab pausing, and CSS fallback on WebGL2 failure).
 - **Task Management & Attachments:** Create, filter, search, complete, edit, and delete user-isolated tasks with priorities, due dates, and file attachments (`multer`).
 - **Calendar & Activity History:** Interactive deadline calendar view and persistent audit trail of task, focus, and account events.
 - **Focus Zone (Pomodoro):** Configurable focus and break timer that records completed study sessions to MongoDB and triggers completion notifications.

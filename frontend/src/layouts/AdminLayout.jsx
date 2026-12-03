@@ -6,16 +6,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ChevronDown,
   ChevronsUpDown,
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
-  Sun,
   Users
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -31,29 +28,23 @@ const ADMIN_ROUTE_TITLES = {
   '/admin/users': 'Manage Users'
 };
 
-export default function AdminLayout({ darkMode, toggleTheme }) {
+export default function AdminLayout({ darkMode }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [sidebarUserMenuOpen, setSidebarUserMenuOpen] = useState(false);
-  const profileMenuRef = useRef(null);
   const sidebarUserMenuRef = useRef(null);
 
   useEffect(() => {
     setMobileNavOpen(false);
-    setProfileMenuOpen(false);
     setSidebarUserMenuOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
     function handleOutsideClick(e) {
-      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
-        setProfileMenuOpen(false);
-      }
       if (sidebarUserMenuRef.current && !sidebarUserMenuRef.current.contains(e.target)) {
         setSidebarUserMenuOpen(false);
       }
@@ -223,61 +214,6 @@ export default function AdminLayout({ darkMode, toggleTheme }) {
                 <h1 className="topbar-title">{pageTitle}</h1>
                 <span className="admin-role-pill">ADMIN</span>
               </div>
-            </div>
-          </div>
-
-          <div className="topbar-right">
-            <button
-              type="button"
-              className="btn-icon"
-              onClick={toggleTheme}
-              aria-label="Toggle Light/Dark Theme"
-              title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            >
-              {darkMode ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
-
-            <div className="profile-menu-wrapper" ref={profileMenuRef}>
-              <button
-                type="button"
-                className="profile-trigger-btn"
-                onClick={() => setProfileMenuOpen((prev) => !prev)}
-                aria-expanded={profileMenuOpen}
-                aria-haspopup="menu"
-              >
-                {user?.avatar ? (
-                  <img src={user.avatar} alt={user.name} className="topbar-avatar-img" referrerPolicy="no-referrer" />
-                ) : (
-                  <span className="topbar-avatar-fallback">{userInitial}</span>
-                )}
-                <span className="profile-trigger-name">{user?.name || 'Admin'}</span>
-                <ChevronDown size={14} className="profile-caret" aria-hidden="true" />
-              </button>
-
-              {profileMenuOpen && (
-                <div className="profile-dropdown" role="menu">
-                  <div className="profile-dropdown-header">
-                    <p className="profile-dropdown-name">{user?.name || 'Admin'}</p>
-                    <p className="profile-dropdown-email">{user?.email}</p>
-                  </div>
-                  <button
-                    type="button"
-                    className="profile-dropdown-item"
-                    role="menuitem"
-                    onClick={() => navigate('/')}
-                  >
-                    <LayoutDashboard size={15} aria-hidden="true" /> Student Workspace
-                  </button>
-                  <button
-                    type="button"
-                    className="profile-dropdown-item profile-dropdown-danger"
-                    role="menuitem"
-                    onClick={logout}
-                  >
-                    <LogOut size={15} aria-hidden="true" /> Logout
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </header>
