@@ -23,7 +23,7 @@ TaskFlow is a full-stack student productivity web application designed to organi
 
 ## Key Features
 
-- **Theme-Matched Sidebar, Simplified Header & Global Aurora Background:** Compact, rounded, collapsible grouped navigation with theme-matched surfaces (clean light sidebar in light mode, dark slate sidebar in dark mode), sidebar footer profile/logout menu, responsive mobile drawer, a streamlined topbar focused on navigation and notifications (with theme switching in Settings), and the official React Bits WebGL2 Aurora background rendered persistently across the authenticated workspace (with cursor interaction, reduced-motion support, hidden-tab pausing, and CSS fallback on WebGL2 failure).
+- **Theme-Matched Sidebar, Account Menu & Global Aurora Background:** Compact, rounded, collapsible grouped navigation with theme-matched surfaces (clean light sidebar in light mode, dark slate sidebar in dark mode), a portal-rendered floating account menu with a right-side account details submenu (providing access to Settings and Log out), responsive mobile drawer, a streamlined topbar focused on navigation and notifications (with theme switching and Log out in Settings), and the official React Bits WebGL2 Aurora background rendered persistently across the authenticated workspace (with cursor interaction, reduced-motion support, hidden-tab pausing, and CSS fallback on WebGL2 failure).
 - **Task Management & Attachments:** Create, filter, search, complete, edit, and delete user-isolated tasks with priorities, due dates, and file attachments (`multer`).
 - **Calendar & Activity History:** Interactive deadline calendar view and persistent audit trail of task, focus, and account events.
 - **Focus Zone (Pomodoro):** Configurable focus and break timer that records completed study sessions to MongoDB and triggers completion notifications.
@@ -74,7 +74,7 @@ TaskFlow/
 ├── frontend/                   # React 19 + Vite SPA
 │   ├── src/
 │   │   ├── api/                # API client helpers
-│   │   ├── components/         # Reusable UI primitives, TaskCard, TaskForm, NotificationDrawer, Aurora
+│   │   ├── components/         # Reusable UI primitives, TaskCard, TaskForm, NotificationDrawer, Aurora, SidebarProfileMenu
 │   │   ├── context/            # AuthContext, TaskContext, NotificationContext
 │   │   ├── layouts/            # AppLayout, AdminLayout, AuthLayout
 │   │   └── pages/              # Dashboard, Tasks, Calendar, Focus, Analytics, Reports, AI Planner, Admin

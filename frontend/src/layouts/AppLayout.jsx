@@ -12,12 +12,10 @@ import {
   Calendar,
   CheckCircle2,
   CheckSquare,
-  ChevronsUpDown,
   FileText,
   History,
   Info,
   LayoutDashboard,
-  LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -31,6 +29,7 @@ import { useTasks } from '../context/TaskContext';
 import { useNotifications } from '../context/NotificationContext';
 import NotificationDrawer from '../components/NotificationDrawer';
 import AuroraBackground from '../components/AuroraBackground';
+import SidebarProfileMenu from '../components/SidebarProfileMenu';
 
 const NAV_GROUPS = [
   {
@@ -54,12 +53,6 @@ const NAV_GROUPS = [
     items: [
       { to: '/focus', label: 'Focus Zone', icon: Timer },
       { to: '/assistant', label: 'AI Planner', icon: Sparkles }
-    ]
-  },
-  {
-    label: 'System',
-    items: [
-      { to: '/settings', label: 'Settings', icon: Settings }
     ]
   }
 ];
@@ -85,14 +78,10 @@ export default function AppLayout({ darkMode }) {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [sidebarUserMenuOpen, setSidebarUserMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-
-  const sidebarUserMenuRef = useRef(null);
 
   useEffect(() => {
     setMobileNavOpen(false);
-    setSidebarUserMenuOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -101,16 +90,6 @@ export default function AppLayout({ darkMode }) {
       navigate(location.pathname, { replace: true, state: {} });
     }
   }, [location.state, location.pathname, navigate]);
-
-  useEffect(() => {
-    function handleOutsideClick(e) {
-      if (sidebarUserMenuRef.current && !sidebarUserMenuRef.current.contains(e.target)) {
-        setSidebarUserMenuOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, []);
 
   const handleLogout = () => {
     clearTasks();
@@ -204,65 +183,19 @@ export default function AppLayout({ darkMode }) {
           </button>
         </div>
 
-        <div className="sidebar-footer" ref={sidebarUserMenuRef}>
-          {sidebarUserMenuOpen && (
-            <div className="sidebar-user-dropdown" role="menu" aria-label="Account menu">
-              <div className="sidebar-user-dropdown-header">
-                <p className="sidebar-user-dropdown-name">{user?.name || 'Student'}</p>
-                <p className="sidebar-user-dropdown-email">{user?.email}</p>
-              </div>
-              <button
-                type="button"
-                className="sidebar-user-dropdown-item"
-                role="menuitem"
-                onClick={() => {
-                  setSidebarUserMenuOpen(false);
-                  navigate('/settings');
-                }}
-              >
-                <Settings size={14} aria-hidden="true" />
-                <span>Settings</span>
-              </button>
-              <button
-                type="button"
-                className="sidebar-user-dropdown-item sidebar-user-dropdown-danger"
-                role="menuitem"
-                onClick={handleLogout}
-              >
-                <LogOut size={14} aria-hidden="true" />
-                <span>Logout</span>
-              </button>
-            </div>
-          )}
-
-          <button
-            type="button"
-            className="sidebar-user-btn"
-            onClick={() => setSidebarUserMenuOpen((prev) => !prev)}
-            aria-expanded={sidebarUserMenuOpen}
-            aria-haspopup="menu"
-            title={sidebarCollapsed ? `${user?.name || 'Student'} (${roleLabel})` : undefined}
-          >
-            {user?.avatar ? (
-              <img
-                src={user.avatar}
-                alt={user.name || 'User avatar'}
-                className="sidebar-user-avatar"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <span className="sidebar-user-avatar-fallback">{userInitial}</span>
-            )}
-            {!sidebarCollapsed && (
-              <>
-                <div className="sidebar-user-meta">
-                  <span className="sidebar-user-name">{user?.name || 'Student'}</span>
-                  <span className="sidebar-user-role">{roleLabel}</span>
-                </div>
-                <ChevronsUpDown size={14} className="sidebar-user-caret" aria-hidden="true" />
-              </>
-            )}
-          </button>
+        <div className="sidebar-footer">
+          <SidebarProfileMenu
+            user={user}
+            roleLabel={roleLabel}
+            userInitial={userInitial}
+            collapsed={sidebarCollapsed}
+            primaryAction={{
+              label: 'Settings',
+              icon: Settings,
+              onClick: () => navigate('/settings')
+            }}
+            onLogout={handleLogout}
+          />
         </div>
       </aside>
 

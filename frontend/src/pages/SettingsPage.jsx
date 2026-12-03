@@ -115,7 +115,7 @@ export default function SettingsPage({ darkMode, setThemeMode }) {
         </p>
         <button type="button" className="btn btn-danger" onClick={handleLogout}>
           <LogOut size={16} aria-hidden="true" />
-          Sign Out of TaskFlow
+          Log out
         </button>
       </section>
     </div>

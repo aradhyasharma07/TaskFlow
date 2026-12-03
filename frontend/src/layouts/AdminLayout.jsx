@@ -3,12 +3,10 @@
 // File: frontend/src/layouts/AdminLayout.jsx
 // ==============================================================================
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ChevronsUpDown,
   LayoutDashboard,
-  LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -17,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import AuroraBackground from '../components/AuroraBackground';
+import SidebarProfileMenu from '../components/SidebarProfileMenu';
 
 const ADMIN_NAV_ITEMS = [
   { to: '/admin', label: 'Admin Overview', icon: Shield, end: true },
@@ -35,23 +34,10 @@ export default function AdminLayout({ darkMode }) {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [sidebarUserMenuOpen, setSidebarUserMenuOpen] = useState(false);
-  const sidebarUserMenuRef = useRef(null);
 
   useEffect(() => {
     setMobileNavOpen(false);
-    setSidebarUserMenuOpen(false);
   }, [location.pathname]);
-
-  useEffect(() => {
-    function handleOutsideClick(e) {
-      if (sidebarUserMenuRef.current && !sidebarUserMenuRef.current.contains(e.target)) {
-        setSidebarUserMenuOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, []);
 
   const pageTitle = ADMIN_ROUTE_TITLES[location.pathname] || 'Admin Panel';
   const userInitial = (user?.name || user?.email || 'A').charAt(0).toUpperCase();
@@ -133,65 +119,19 @@ export default function AdminLayout({ darkMode }) {
           </button>
         </div>
 
-        <div className="sidebar-footer" ref={sidebarUserMenuRef}>
-          {sidebarUserMenuOpen && (
-            <div className="sidebar-user-dropdown" role="menu" aria-label="Account menu">
-              <div className="sidebar-user-dropdown-header">
-                <p className="sidebar-user-dropdown-name">{user?.name || 'Admin'}</p>
-                <p className="sidebar-user-dropdown-email">{user?.email}</p>
-              </div>
-              <button
-                type="button"
-                className="sidebar-user-dropdown-item"
-                role="menuitem"
-                onClick={() => {
-                  setSidebarUserMenuOpen(false);
-                  navigate('/');
-                }}
-              >
-                <LayoutDashboard size={14} aria-hidden="true" />
-                <span>Student Workspace</span>
-              </button>
-              <button
-                type="button"
-                className="sidebar-user-dropdown-item sidebar-user-dropdown-danger"
-                role="menuitem"
-                onClick={logout}
-              >
-                <LogOut size={14} aria-hidden="true" />
-                <span>Logout</span>
-              </button>
-            </div>
-          )}
-
-          <button
-            type="button"
-            className="sidebar-user-btn"
-            onClick={() => setSidebarUserMenuOpen((prev) => !prev)}
-            aria-expanded={sidebarUserMenuOpen}
-            aria-haspopup="menu"
-            title={sidebarCollapsed ? `${user?.name || 'Admin'} (Administrator)` : undefined}
-          >
-            {user?.avatar ? (
-              <img
-                src={user.avatar}
-                alt={user.name || 'Admin avatar'}
-                className="sidebar-user-avatar"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <span className="sidebar-user-avatar-fallback">{userInitial}</span>
-            )}
-            {!sidebarCollapsed && (
-              <>
-                <div className="sidebar-user-meta">
-                  <span className="sidebar-user-name">{user?.name || 'Admin'}</span>
-                  <span className="sidebar-user-role">Administrator</span>
-                </div>
-                <ChevronsUpDown size={14} className="sidebar-user-caret" aria-hidden="true" />
-              </>
-            )}
-          </button>
+        <div className="sidebar-footer">
+          <SidebarProfileMenu
+            user={user}
+            roleLabel="Administrator"
+            userInitial={userInitial}
+            collapsed={sidebarCollapsed}
+            primaryAction={{
+              label: 'Student Workspace',
+              icon: LayoutDashboard,
+              onClick: () => navigate('/')
+            }}
+            onLogout={logout}
+          />
         </div>
       </aside>
 
