@@ -23,7 +23,7 @@ TaskFlow is a full-stack student productivity web application designed to organi
 
 ## Key Features
 
-- **Workspace & Inverse Sidebar Theme:** Collapsible grouped navigation with an inverse sidebar theme—dark navy sidebar in light mode and light sidebar in dark mode—paired with a responsive mobile drawer and Light/Dark workspace switching.
+- **Theme-Matched Sidebar & Aurora Workspace:** Compact, rounded, collapsible grouped navigation with theme-matched surfaces (clean light sidebar in light mode, dark slate sidebar in dark mode), user profile menu, responsive mobile drawer, and a subtle WebGL2 Aurora workspace background (with CSS fallback and reduced-motion support).
 - **Task Management & Attachments:** Create, filter, search, complete, edit, and delete user-isolated tasks with priorities, due dates, and file attachments (`multer`).
 - **Calendar & Activity History:** Interactive deadline calendar view and persistent audit trail of task, focus, and account events.
 - **Focus Zone (Pomodoro):** Configurable focus and break timer that records completed study sessions to MongoDB and triggers completion notifications.
@@ -74,7 +74,7 @@ TaskFlow/
 ├── frontend/                   # React 19 + Vite SPA
 │   ├── src/
 │   │   ├── api/                # API client helpers
-│   │   ├── components/         # Reusable UI primitives, TaskCard, TaskForm, NotificationDrawer
+│   │   ├── components/         # Reusable UI primitives, TaskCard, TaskForm, NotificationDrawer, Aurora
 │   │   ├── context/            # AuthContext, TaskContext, NotificationContext
 │   │   ├── layouts/            # AppLayout, AdminLayout, AuthLayout
 │   │   └── pages/              # Dashboard, Tasks, Calendar, Focus, Analytics, Reports, AI Planner, Admin

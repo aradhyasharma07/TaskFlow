@@ -1,5 +1,5 @@
 // ==============================================================================
-// Phase 9B.3: Premium Application Shell (Grouped Dark Navy Sidebar & Topbar)
+// Phase 9B.3 + Final Redesign: Application Shell (App Sidebar 1 Style & Aurora)
 // File: frontend/src/layouts/AppLayout.jsx
 // ==============================================================================
 
@@ -13,8 +13,7 @@ import {
   CheckCircle2,
   CheckSquare,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
+  ChevronsUpDown,
   FileText,
   History,
   Info,
@@ -22,6 +21,8 @@ import {
   LogOut,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   Shield,
   Sparkles,
@@ -32,6 +33,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTasks } from '../context/TaskContext';
 import { useNotifications } from '../context/NotificationContext';
 import NotificationDrawer from '../components/NotificationDrawer';
+import AuroraBackground from '../components/AuroraBackground';
 
 const NAV_GROUPS = [
   {
@@ -87,13 +89,16 @@ export default function AppLayout({ darkMode, toggleTheme }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [sidebarUserMenuOpen, setSidebarUserMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const profileMenuRef = useRef(null);
+  const sidebarUserMenuRef = useRef(null);
 
   useEffect(() => {
     setMobileNavOpen(false);
     setProfileMenuOpen(false);
+    setSidebarUserMenuOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -108,6 +113,9 @@ export default function AppLayout({ darkMode, toggleTheme }) {
       if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
         setProfileMenuOpen(false);
       }
+      if (sidebarUserMenuRef.current && !sidebarUserMenuRef.current.contains(e.target)) {
+        setSidebarUserMenuOpen(false);
+      }
     }
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
@@ -120,6 +128,8 @@ export default function AppLayout({ darkMode, toggleTheme }) {
 
   const routeMeta = ROUTE_META[location.pathname] || { group: 'Workspace', title: 'TaskFlow' };
   const userInitial = (user?.name || user?.email || 'S').charAt(0).toUpperCase();
+  const roleLabel = user?.role === 'admin' ? 'Administrator' : 'Student';
+  const showAurora = !location.pathname.startsWith('/settings');
 
   return (
     <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
@@ -135,19 +145,15 @@ export default function AppLayout({ darkMode, toggleTheme }) {
         <div className="sidebar-brand">
           <div className="sidebar-brand-left">
             <span className="sidebar-brand-mark" aria-hidden="true">
-              <CheckSquare size={18} strokeWidth={2.3} />
+              <CheckSquare size={16} strokeWidth={2.2} />
             </span>
-            {!sidebarCollapsed && <span className="sidebar-logo-text">TaskFlow</span>}
+            {!sidebarCollapsed && (
+              <div className="sidebar-brand-text">
+                <span className="sidebar-logo-text">TaskFlow</span>
+                <span className="sidebar-brand-subtitle">Student Workspace</span>
+              </div>
+            )}
           </div>
-          <button
-            type="button"
-            className="sidebar-collapse-btn"
-            onClick={() => setSidebarCollapsed((prev) => !prev)}
-            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {sidebarCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
-          </button>
         </div>
 
         <nav className="sidebar-nav">
@@ -165,9 +171,10 @@ export default function AppLayout({ darkMode, toggleTheme }) {
                     end={item.end}
                     className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                     title={sidebarCollapsed ? item.label : undefined}
+                    data-tooltip={sidebarCollapsed ? item.label : undefined}
                   >
                     <span className="sidebar-link-icon" aria-hidden="true">
-                      <Icon size={17} strokeWidth={1.9} />
+                      <Icon size={16} strokeWidth={1.85} />
                     </span>
                     {!sidebarCollapsed && <span className="sidebar-link-label">{item.label}</span>}
                   </NavLink>
@@ -183,9 +190,10 @@ export default function AppLayout({ darkMode, toggleTheme }) {
                 to="/admin"
                 className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                 title={sidebarCollapsed ? 'Admin Panel' : undefined}
+                data-tooltip={sidebarCollapsed ? 'Admin Panel' : undefined}
               >
                 <span className="sidebar-link-icon" aria-hidden="true">
-                  <Shield size={17} strokeWidth={1.9} />
+                  <Shield size={16} strokeWidth={1.85} />
                 </span>
                 {!sidebarCollapsed && <span className="sidebar-link-label">Admin Panel</span>}
               </NavLink>
@@ -193,22 +201,84 @@ export default function AppLayout({ darkMode, toggleTheme }) {
           )}
         </nav>
 
-        <div className="sidebar-footer">
+        <div className="sidebar-collapse-row">
           <button
             type="button"
-            className="sidebar-link sidebar-logout-link"
-            onClick={handleLogout}
-            title={sidebarCollapsed ? 'Logout' : undefined}
+            className="sidebar-collapse-btn"
+            onClick={() => setSidebarCollapsed((prev) => !prev)}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            <span className="sidebar-link-icon" aria-hidden="true">
-              <LogOut size={17} strokeWidth={1.9} />
-            </span>
-            {!sidebarCollapsed && <span className="sidebar-link-label">Logout</span>}
+            {sidebarCollapsed ? <PanelLeftOpen size={16} strokeWidth={1.85} /> : <PanelLeftClose size={16} strokeWidth={1.85} />}
+            {!sidebarCollapsed && <span>Collapse</span>}
+          </button>
+        </div>
+
+        <div className="sidebar-footer" ref={sidebarUserMenuRef}>
+          {sidebarUserMenuOpen && (
+            <div className="sidebar-user-dropdown" role="menu" aria-label="Account menu">
+              <div className="sidebar-user-dropdown-header">
+                <p className="sidebar-user-dropdown-name">{user?.name || 'Student'}</p>
+                <p className="sidebar-user-dropdown-email">{user?.email}</p>
+              </div>
+              <button
+                type="button"
+                className="sidebar-user-dropdown-item"
+                role="menuitem"
+                onClick={() => {
+                  setSidebarUserMenuOpen(false);
+                  navigate('/settings');
+                }}
+              >
+                <Settings size={14} aria-hidden="true" />
+                <span>Settings</span>
+              </button>
+              <button
+                type="button"
+                className="sidebar-user-dropdown-item sidebar-user-dropdown-danger"
+                role="menuitem"
+                onClick={handleLogout}
+              >
+                <LogOut size={14} aria-hidden="true" />
+                <span>Logout</span>
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="sidebar-user-btn"
+            onClick={() => setSidebarUserMenuOpen((prev) => !prev)}
+            aria-expanded={sidebarUserMenuOpen}
+            aria-haspopup="menu"
+            title={sidebarCollapsed ? `${user?.name || 'Student'} (${roleLabel})` : undefined}
+          >
+            {user?.avatar ? (
+              <img
+                src={user.avatar}
+                alt={user.name || 'User avatar'}
+                className="sidebar-user-avatar"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <span className="sidebar-user-avatar-fallback">{userInitial}</span>
+            )}
+            {!sidebarCollapsed && (
+              <>
+                <div className="sidebar-user-meta">
+                  <span className="sidebar-user-name">{user?.name || 'Student'}</span>
+                  <span className="sidebar-user-role">{roleLabel}</span>
+                </div>
+                <ChevronsUpDown size={14} className="sidebar-user-caret" aria-hidden="true" />
+              </>
+            )}
           </button>
         </div>
       </aside>
 
       <div className="app-main-area">
+        {showAurora && <AuroraBackground darkMode={darkMode} />}
+
         <header className="topbar topbar-pro">
           <div className="topbar-left">
             <button

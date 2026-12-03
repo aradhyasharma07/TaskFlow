@@ -1,5 +1,5 @@
 // ==============================================================================
-// Phase 5B: Separate Protected Admin Layout
+// Phase 5B + Final Redesign: Protected Admin Layout (App Sidebar 1 Style & Aurora)
 // File: frontend/src/layouts/AdminLayout.jsx
 // ==============================================================================
 
@@ -7,17 +7,19 @@ import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
+  ChevronsUpDown,
   LayoutDashboard,
   LogOut,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Shield,
   Sun,
   Users
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import AuroraBackground from '../components/AuroraBackground';
 
 const ADMIN_NAV_ITEMS = [
   { to: '/admin', label: 'Admin Overview', icon: Shield, end: true },
@@ -37,17 +39,23 @@ export default function AdminLayout({ darkMode, toggleTheme }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [sidebarUserMenuOpen, setSidebarUserMenuOpen] = useState(false);
   const profileMenuRef = useRef(null);
+  const sidebarUserMenuRef = useRef(null);
 
   useEffect(() => {
     setMobileNavOpen(false);
     setProfileMenuOpen(false);
+    setSidebarUserMenuOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
     function handleOutsideClick(e) {
       if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
         setProfileMenuOpen(false);
+      }
+      if (sidebarUserMenuRef.current && !sidebarUserMenuRef.current.contains(e.target)) {
+        setSidebarUserMenuOpen(false);
       }
     }
     document.addEventListener('mousedown', handleOutsideClick);
@@ -71,18 +79,15 @@ export default function AdminLayout({ darkMode, toggleTheme }) {
         <div className="sidebar-brand">
           <div className="sidebar-brand-left">
             <span className="sidebar-brand-mark" aria-hidden="true">
-              <Shield size={18} strokeWidth={2.3} />
+              <Shield size={16} strokeWidth={2.2} />
             </span>
-            {!sidebarCollapsed && <span className="sidebar-logo-text">TaskFlow Admin</span>}
+            {!sidebarCollapsed && (
+              <div className="sidebar-brand-text">
+                <span className="sidebar-logo-text">TaskFlow</span>
+                <span className="sidebar-brand-subtitle">Admin Workspace</span>
+              </div>
+            )}
           </div>
-          <button
-            type="button"
-            className="sidebar-collapse-btn"
-            onClick={() => setSidebarCollapsed((prev) => !prev)}
-            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {sidebarCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
-          </button>
         </div>
 
         <nav className="sidebar-nav">
@@ -97,9 +102,10 @@ export default function AdminLayout({ darkMode, toggleTheme }) {
                   end={item.end}
                   className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                   title={sidebarCollapsed ? item.label : undefined}
+                  data-tooltip={sidebarCollapsed ? item.label : undefined}
                 >
                   <span className="sidebar-link-icon" aria-hidden="true">
-                    <Icon size={17} strokeWidth={1.9} />
+                    <Icon size={16} strokeWidth={1.85} />
                   </span>
                   {!sidebarCollapsed && <span className="sidebar-link-label">{item.label}</span>}
                 </NavLink>
@@ -113,31 +119,94 @@ export default function AdminLayout({ darkMode, toggleTheme }) {
               to="/"
               className="sidebar-link"
               title={sidebarCollapsed ? 'Student Workspace' : undefined}
+              data-tooltip={sidebarCollapsed ? 'Student Workspace' : undefined}
             >
               <span className="sidebar-link-icon" aria-hidden="true">
-                <LayoutDashboard size={17} strokeWidth={1.9} />
+                <LayoutDashboard size={16} strokeWidth={1.85} />
               </span>
               {!sidebarCollapsed && <span className="sidebar-link-label">Student Workspace</span>}
             </NavLink>
           </div>
         </nav>
 
-        <div className="sidebar-footer">
+        <div className="sidebar-collapse-row">
           <button
             type="button"
-            className="sidebar-link sidebar-logout-link"
-            onClick={logout}
-            title={sidebarCollapsed ? 'Logout' : undefined}
+            className="sidebar-collapse-btn"
+            onClick={() => setSidebarCollapsed((prev) => !prev)}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            <span className="sidebar-link-icon" aria-hidden="true">
-              <LogOut size={17} strokeWidth={1.9} />
-            </span>
-            {!sidebarCollapsed && <span className="sidebar-link-label">Logout</span>}
+            {sidebarCollapsed ? <PanelLeftOpen size={16} strokeWidth={1.85} /> : <PanelLeftClose size={16} strokeWidth={1.85} />}
+            {!sidebarCollapsed && <span>Collapse</span>}
+          </button>
+        </div>
+
+        <div className="sidebar-footer" ref={sidebarUserMenuRef}>
+          {sidebarUserMenuOpen && (
+            <div className="sidebar-user-dropdown" role="menu" aria-label="Account menu">
+              <div className="sidebar-user-dropdown-header">
+                <p className="sidebar-user-dropdown-name">{user?.name || 'Admin'}</p>
+                <p className="sidebar-user-dropdown-email">{user?.email}</p>
+              </div>
+              <button
+                type="button"
+                className="sidebar-user-dropdown-item"
+                role="menuitem"
+                onClick={() => {
+                  setSidebarUserMenuOpen(false);
+                  navigate('/');
+                }}
+              >
+                <LayoutDashboard size={14} aria-hidden="true" />
+                <span>Student Workspace</span>
+              </button>
+              <button
+                type="button"
+                className="sidebar-user-dropdown-item sidebar-user-dropdown-danger"
+                role="menuitem"
+                onClick={logout}
+              >
+                <LogOut size={14} aria-hidden="true" />
+                <span>Logout</span>
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="sidebar-user-btn"
+            onClick={() => setSidebarUserMenuOpen((prev) => !prev)}
+            aria-expanded={sidebarUserMenuOpen}
+            aria-haspopup="menu"
+            title={sidebarCollapsed ? `${user?.name || 'Admin'} (Administrator)` : undefined}
+          >
+            {user?.avatar ? (
+              <img
+                src={user.avatar}
+                alt={user.name || 'Admin avatar'}
+                className="sidebar-user-avatar"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <span className="sidebar-user-avatar-fallback">{userInitial}</span>
+            )}
+            {!sidebarCollapsed && (
+              <>
+                <div className="sidebar-user-meta">
+                  <span className="sidebar-user-name">{user?.name || 'Admin'}</span>
+                  <span className="sidebar-user-role">Administrator</span>
+                </div>
+                <ChevronsUpDown size={14} className="sidebar-user-caret" aria-hidden="true" />
+              </>
+            )}
           </button>
         </div>
       </aside>
 
       <div className="app-main-area">
+        <AuroraBackground darkMode={darkMode} />
+
         <header className="topbar topbar-pro">
           <div className="topbar-left">
             <button
