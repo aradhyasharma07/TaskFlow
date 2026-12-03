@@ -1,17 +1,26 @@
 // ==============================================================================
-// Phase 2C (Hardened): Reusable Nodemailer Email Service
+// Phase 40A: Multi-Provider Email Delivery Service (SMTP + Brevo HTTPS API)
 // File: services/emailService.js
 //
-// SECURITY:
-//   - Uses SMTP environment variables (SMTP_HOST, SMTP_PORT, SMTP_SECURE,
-//     SMTP_USER, SMTP_PASS, SMTP_FROM_NAME).
-//   - Enforces connection, greeting, and socket timeouts.
-//   - Requires TLS (requireTLS: true) when not using implicit TLS (secure: false).
-//   - Fails if SMTP server accepts zero recipients.
-//   - Sanitizes SMTP errors before logging; never logs OTPs or credentials.
+// PROVIDERS:
+//   - smtp  (default, backward-compatible Nodemailer SMTP)
+//   - brevo (Brevo transactional HTTPS API: POST https://api.brevo.com/v3/smtp/email)
+//
+// SECURITY & RELIABILITY:
+//   - Never silently falls back to SMTP when EMAIL_PROVIDER=brevo.
+//   - Enforces bounded timeouts for both SMTP and Brevo HTTPS requests.
+//   - Sanitizes errors before logging; never logs API keys, passwords, OTPs,
+//     email content, authorization headers, or raw provider responses.
+//   - Avoids automatic retries inside sendEmail so OTP emails are not duplicated.
 // ==============================================================================
 
+const crypto = require('crypto');
 const nodemailer = require('nodemailer');
+const { OAuth2Client } = require('google-auth-library');
+
+const BREVO_API_ENDPOINT = 'https://api.brevo.com/v3/smtp/email';
+const GMAIL_SEND_ENDPOINT = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
+const SUPPORTED_PROVIDERS = ['smtp', 'brevo', 'gmail'];
 
 function escapeHtml(value) {
     return String(value || '')
@@ -20,6 +29,17 @@ function escapeHtml(value) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function getEmailProvider() {
+    const raw = String(process.env.EMAIL_PROVIDER || 'smtp').trim().toLowerCase();
+    const provider = raw || 'smtp';
+    if (!SUPPORTED_PROVIDERS.includes(provider)) {
+        const err = new Error('Email delivery provider is misconfigured.');
+        err.statusCode = 503;
+        throw err;
+    }
+    return provider;
 }
 
 function getSmtpConfig() {
@@ -51,6 +71,103 @@ function getSmtpConfig() {
     };
 }
 
+function getBrevoConfig() {
+    const apiKey = String(process.env.BREVO_API_KEY || '').trim();
+    const senderEmail = String(process.env.BREVO_SENDER_EMAIL || '').trim();
+    const senderName = String(process.env.BREVO_SENDER_NAME || 'TaskFlow').trim() || 'TaskFlow';
+    const rawTimeout = Number(process.env.BREVO_TIMEOUT_MS);
+    const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0 ? Math.floor(rawTimeout) : 10000;
+
+    if (!apiKey || !senderEmail || !/^\S+@\S+\.\S+$/.test(senderEmail)) {
+        const err = new Error('Brevo email delivery service is not configured.');
+        err.statusCode = 503;
+        throw err;
+    }
+
+    return {
+        apiKey,
+        senderEmail,
+        senderName,
+        timeoutMs
+    };
+}
+
+function getGmailConfig() {
+    const clientId = String(process.env.GMAIL_CLIENT_ID || '').trim();
+    const clientSecret = String(process.env.GMAIL_CLIENT_SECRET || '').trim();
+    const refreshToken = String(process.env.GMAIL_REFRESH_TOKEN || '').trim();
+    const senderEmail = String(process.env.GMAIL_SENDER_EMAIL || '').trim();
+    const senderName = String(process.env.GMAIL_SENDER_NAME || 'TaskFlow').trim() || 'TaskFlow';
+    const rawTimeout = Number(process.env.GMAIL_TIMEOUT_MS);
+    const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0 ? Math.floor(rawTimeout) : 10000;
+
+    if (!clientId || !clientSecret || !refreshToken || !senderEmail || !/^\S+@\S+\.\S+$/.test(senderEmail)) {
+        const err = new Error('Gmail API email delivery service is not configured.');
+        err.statusCode = 503;
+        throw err;
+    }
+
+    return {
+        clientId,
+        clientSecret,
+        refreshToken,
+        senderEmail,
+        senderName,
+        timeoutMs
+    };
+}
+
+function assertSafeHeaderValue(value, fieldName) {
+    const str = String(value ?? '');
+    if (/[\r\n]/.test(str)) {
+        const err = new Error(`Invalid email header value in ${fieldName}.`);
+        err.statusCode = 400;
+        throw err;
+    }
+    return str.trim();
+}
+
+function encodeMimeSubject(subject) {
+    const safe = assertSafeHeaderValue(subject, 'subject');
+    if (/^[\x20-\x7E]*$/.test(safe)) {
+        return safe;
+    }
+    return `=?UTF-8?B?${Buffer.from(safe, 'utf8').toString('base64')}?=`;
+}
+
+function buildRawMimeMessage({ fromName, fromEmail, to, subject, text, html }) {
+    const safeFromEmail = assertSafeHeaderValue(fromEmail, 'senderEmail');
+    const safeFromName = assertSafeHeaderValue(fromName, 'senderName').replace(/"/g, '');
+    const safeTo = assertSafeHeaderValue(to, 'to');
+    const encodedSubject = encodeMimeSubject(subject);
+    const boundary = `taskflow_${crypto.randomBytes(12).toString('hex')}`;
+
+    const lines = [
+        `From: "${safeFromName}" <${safeFromEmail}>`,
+        `To: ${safeTo}`,
+        `Subject: ${encodedSubject}`,
+        'MIME-Version: 1.0',
+        `Content-Type: multipart/alternative; boundary="${boundary}"`,
+        '',
+        `--${boundary}`,
+        'Content-Type: text/plain; charset="UTF-8"',
+        'Content-Transfer-Encoding: 7bit',
+        '',
+        String(text || ''),
+        '',
+        `--${boundary}`,
+        'Content-Type: text/html; charset="UTF-8"',
+        'Content-Transfer-Encoding: 7bit',
+        '',
+        String(html || ''),
+        '',
+        `--${boundary}--`,
+        ''
+    ];
+
+    return Buffer.from(lines.join('\r\n'), 'utf8').toString('base64url');
+}
+
 function buildTransportOptions(cfg) {
     return {
         host: cfg.host,
@@ -71,10 +188,14 @@ function buildTransportOptions(cfg) {
 }
 
 function sanitizeSmtpError(err, cfg = null) {
-    let msg = (err && err.message) ? String(err.message) : 'Unknown SMTP error';
+    let msg = (err && err.message) ? String(err.message) : 'Unknown email delivery error';
 
     if (cfg) {
         if (cfg.pass) msg = msg.split(cfg.pass).join('***');
+        if (cfg.apiKey) msg = msg.split(cfg.apiKey).join('[REDACTED_API_KEY]');
+        if (cfg.clientSecret) msg = msg.split(cfg.clientSecret).join('[REDACTED_CLIENT_SECRET]');
+        if (cfg.refreshToken) msg = msg.split(cfg.refreshToken).join('[REDACTED_REFRESH_TOKEN]');
+        if (cfg.accessToken) msg = msg.split(cfg.accessToken).join('[REDACTED_ACCESS_TOKEN]');
         if (cfg.user) {
             msg = msg.split(cfg.user).join('[REDACTED_SMTP_USER]');
             const b64Auth = Buffer.from(`\u0000${cfg.user}\u0000${cfg.pass || ''}`).toString('base64');
@@ -82,8 +203,9 @@ function sanitizeSmtpError(err, cfg = null) {
         }
     }
 
-    // Scrub any standard SMTP auth / credential patterns
     msg = msg.replace(/AUTH\s+(PLAIN|LOGIN)\s+[A-Za-z0-9+/=]+/gi, 'AUTH $1 [REDACTED]');
+    msg = msg.replace(/xkeysib-[A-Za-z0-9-]+/gi, '[REDACTED_BREVO_KEY]');
+    msg = msg.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED_TOKEN]');
     return msg;
 }
 
@@ -93,12 +215,224 @@ function createTransporter() {
     return { transporter, cfg };
 }
 
+async function sendViaSmtp({ to, subject, text, html }) {
+    const { transporter, cfg } = createTransporter();
+
+    try {
+        const info = await transporter.sendMail({
+            from: `"${cfg.fromName}" <${cfg.user}>`,
+            to,
+            subject,
+            text,
+            html
+        });
+
+        if (!info || !Array.isArray(info.accepted) || info.accepted.length === 0) {
+            throw new Error('Mail server accepted 0 recipients');
+        }
+
+        return {
+            provider: 'smtp',
+            accepted: true,
+            status: 'accepted_by_provider',
+            messageId: info.messageId || null
+        };
+    } catch (error) {
+        console.error('❌ [SMTP Delivery Failed]:', sanitizeSmtpError(error, cfg));
+        const err = new Error('Unable to deliver email. Please try again later.');
+        err.statusCode = 503;
+        throw err;
+    }
+}
+
+async function sendViaBrevo({ to, recipientName, subject, text, html }) {
+    const cfg = getBrevoConfig();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), cfg.timeoutMs);
+
+    const payload = {
+        sender: {
+            name: cfg.senderName,
+            email: cfg.senderEmail
+        },
+        to: [
+            {
+                email: to,
+                ...(recipientName ? { name: recipientName } : {})
+            }
+        ],
+        subject,
+        htmlContent: html,
+        textContent: text
+    };
+
+    try {
+        const res = await fetch(BREVO_API_ENDPOINT, {
+            method: 'POST',
+            headers: {
+                'api-key': cfg.apiKey,
+                'Content-Type': 'application/json',
+                Accept: 'application/json'
+            },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+        });
+
+        if (res.status === 401 || res.status === 403) {
+            console.error(`❌ [Brevo Auth Error]: HTTP ${res.status}`);
+            const err = new Error('Email provider authentication failed.');
+            err.statusCode = 503;
+            throw err;
+        }
+
+        if (res.status === 429) {
+            console.error('❌ [Brevo Rate Limit]: HTTP 429');
+            const err = new Error('Email delivery rate limit reached. Please try again shortly.');
+            err.statusCode = 503;
+            throw err;
+        }
+
+        if (!res.ok) {
+            console.error(`❌ [Brevo API Error]: HTTP ${res.status}`);
+            const err = new Error('Unable to deliver email via provider. Please try again later.');
+            err.statusCode = 503;
+            throw err;
+        }
+
+        const data = await res.json().catch(() => ({}));
+        return {
+            provider: 'brevo',
+            accepted: true,
+            status: 'accepted_by_provider',
+            messageId: data && data.messageId ? String(data.messageId) : null
+        };
+    } catch (error) {
+        if (error && error.statusCode) {
+            throw error;
+        }
+        if (error && error.name === 'AbortError') {
+            console.error(`❌ [Brevo Timeout]: Request exceeded ${cfg.timeoutMs}ms`);
+            const err = new Error('Email delivery request timed out. Please try again later.');
+            err.statusCode = 504;
+            throw err;
+        }
+        console.error('❌ [Brevo Network Error]:', sanitizeSmtpError(error, cfg));
+        const err = new Error('Unable to reach email delivery service. Please try again later.');
+        err.statusCode = 503;
+        throw err;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function sendViaGmail({ to, subject, text, html }) {
+    const cfg = getGmailConfig();
+    const raw = buildRawMimeMessage({
+        fromName: cfg.senderName,
+        fromEmail: cfg.senderEmail,
+        to,
+        subject,
+        text,
+        html
+    });
+
+    const oauth2Client = new OAuth2Client(cfg.clientId, cfg.clientSecret);
+    oauth2Client.setCredentials({ refresh_token: cfg.refreshToken });
+
+    let accessToken;
+    try {
+        const tokenResponse = await oauth2Client.getAccessToken();
+        accessToken = typeof tokenResponse === 'string' ? tokenResponse : tokenResponse?.token;
+        if (!accessToken) {
+            throw new Error('Failed to obtain Gmail OAuth access token');
+        }
+    } catch (authErr) {
+        console.error('❌ [Gmail OAuth Refresh Error]:', sanitizeSmtpError(authErr, cfg));
+        const err = new Error('Unable to authenticate with Gmail delivery service. Please try again later.');
+        err.statusCode = 503;
+        throw err;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), cfg.timeoutMs);
+
+    try {
+        const res = await fetch(GMAIL_SEND_ENDPOINT, {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${accessToken}`,
+                'Content-Type': 'application/json',
+                Accept: 'application/json'
+            },
+            body: JSON.stringify({ raw }),
+            signal: controller.signal
+        });
+
+        if (res.status === 401 || res.status === 403) {
+            console.error(`❌ [Gmail API Auth Error]: HTTP ${res.status}`);
+            const err = new Error('Gmail email provider authentication failed.');
+            err.statusCode = 503;
+            throw err;
+        }
+
+        if (res.status === 429) {
+            console.error('❌ [Gmail API Rate Limit]: HTTP 429');
+            const err = new Error('Email delivery rate limit reached. Please try again shortly.');
+            err.statusCode = 503;
+            throw err;
+        }
+
+        if (!res.ok) {
+            console.error(`❌ [Gmail API Error]: HTTP ${res.status}`);
+            const err = new Error('Unable to deliver email via Gmail API. Please try again later.');
+            err.statusCode = 503;
+            throw err;
+        }
+
+        const data = await res.json().catch(() => ({}));
+        return {
+            provider: 'gmail',
+            accepted: true,
+            status: 'accepted_by_provider',
+            messageId: data && data.id ? String(data.id) : null
+        };
+    } catch (error) {
+        if (error && error.statusCode) {
+            throw error;
+        }
+        if (error && error.name === 'AbortError') {
+            console.error(`❌ [Gmail API Timeout]: Request exceeded ${cfg.timeoutMs}ms`);
+            const err = new Error('Email delivery request timed out. Please try again later.');
+            err.statusCode = 504;
+            throw err;
+        }
+        console.error('❌ [Gmail API Network Error]:', sanitizeSmtpError(error, { ...cfg, accessToken }));
+        const err = new Error('Unable to reach Gmail delivery service. Please try again later.');
+        err.statusCode = 503;
+        throw err;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
+ * Reusable provider-aware email dispatcher (usable by OTP, Welcome, and future Forgot Password).
+ */
+async function sendEmail({ to, recipientName = '', subject, text, html }) {
+    const provider = getEmailProvider();
+    if (provider === 'brevo') {
+        return await sendViaBrevo({ to, recipientName, subject, text, html });
+    }
+    if (provider === 'gmail') {
+        return await sendViaGmail({ to, subject, text, html });
+    }
+    return await sendViaSmtp({ to, subject, text, html });
+}
+
 /**
  * Sends a 6-digit verification OTP to the student's email address.
  */
 async function sendOtpEmail({ to, name, otp, purpose, expiryMinutes }) {
-    const { transporter, cfg } = createTransporter();
-
     const actionLabel =
         purpose === 'register'
             ? 'complete your registration'
@@ -135,24 +469,13 @@ async function sendOtpEmail({ to, name, otp, purpose, expiryMinutes }) {
         </div>
     `;
 
-    try {
-        const info = await transporter.sendMail({
-            from: `"${cfg.fromName}" <${cfg.user}>`,
-            to,
-            subject: `TaskFlow Verification Code (Expires in ${expiryMinutes} min)`,
-            text,
-            html
-        });
-
-        if (!info || !Array.isArray(info.accepted) || info.accepted.length === 0) {
-            throw new Error('Mail server accepted 0 recipients');
-        }
-    } catch (error) {
-        console.error('❌ [SMTP Delivery Failed]:', sanitizeSmtpError(error, cfg));
-        const err = new Error('Unable to deliver verification email. Please try again later.');
-        err.statusCode = 503;
-        throw err;
-    }
+    return await sendEmail({
+        to,
+        recipientName: safeName,
+        subject: `TaskFlow Verification Code (Expires in ${expiryMinutes} min)`,
+        text,
+        html
+    });
 }
 
 /**
@@ -191,8 +514,6 @@ async function sendSmtpTestEmail() {
  * Sends a personalized welcome email after a student's first verified sign-in.
  */
 async function sendWelcomeEmail({ to, name, authProvider }) {
-    const { transporter, cfg } = createTransporter();
-
     const rawName = (name && typeof name === 'string' && name.trim()) ? name.trim() : 'Student';
     const plainName = rawName.replace(/[\r\n<>]/g, '');
     const htmlName = escapeHtml(rawName);
@@ -234,32 +555,27 @@ async function sendWelcomeEmail({ to, name, authProvider }) {
         </div>
     `;
 
-    try {
-        const info = await transporter.sendMail({
-            from: `"${cfg.fromName}" <${cfg.user}>`,
-            to,
-            subject: 'Welcome to TaskFlow — Your Student Workspace is Ready',
-            text,
-            html
-        });
-
-        if (!info || !Array.isArray(info.accepted) || info.accepted.length === 0) {
-            throw new Error('Mail server accepted 0 recipients');
-        }
-    } catch (error) {
-        const safeMsg = sanitizeSmtpError(error, cfg);
-        console.error('❌ [Welcome Email Delivery Failed]:', safeMsg);
-        const err = new Error('Unable to deliver welcome email.');
-        err.statusCode = 503;
-        throw err;
-    }
+    return await sendEmail({
+        to,
+        recipientName: plainName,
+        subject: 'Welcome to TaskFlow — Your Student Workspace is Ready',
+        text,
+        html
+    });
 }
 
 module.exports = {
+    BREVO_API_ENDPOINT,
+    GMAIL_SEND_ENDPOINT,
     escapeHtml,
+    getEmailProvider,
     getSmtpConfig,
+    getBrevoConfig,
+    getGmailConfig,
+    buildRawMimeMessage,
     buildTransportOptions,
     sanitizeSmtpError,
+    sendEmail,
     sendOtpEmail,
     sendWelcomeEmail,
     sendSmtpTestEmail
