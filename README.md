@@ -23,11 +23,13 @@ TaskFlow is a full-stack student productivity web application designed to organi
 
 ## Key Features
 
-- **Theme-Matched Sidebar, Account Menu & Global Aurora Background:** Compact, rounded, collapsible grouped navigation with theme-matched surfaces (clean light sidebar in light mode, dark slate sidebar in dark mode), a portal-rendered floating account menu with a right-side account details submenu (providing access to Settings and Log out), responsive mobile drawer, a streamlined topbar focused on navigation and notifications (with theme switching and Log out in Settings), and the official React Bits WebGL2 Aurora background rendered persistently across the authenticated workspace (with cursor interaction, reduced-motion support, hidden-tab pausing, and CSS fallback on WebGL2 failure).
+- **Global Official React Bits Aurora Background:** Persistent animated WebGL2 Aurora background (`Aurora.jsx` / `Aurora.css`) rendered across the entire authenticated student and admin workspace (including Settings) in both light and dark modes, with smooth wave motion, intro reveal, cursor interaction, `prefers-reduced-motion` support, automatic pausing when the browser tab is hidden, and a CSS gradient fallback if WebGL2 fails.
+- **Responsive Collapsible Sidebar & Minimal Header:** Compact, rounded, grouped sidebar inspired by React Bits App Sidebar 1 (`236px` expanded, `72px` collapsed icon-only with tooltips, collapse control above the footer, and mobile slide-in drawer) paired with a minimal topbar containing page breadcrumbs, title, mobile navigation trigger, and the notification bell.
+- **Floating Account Menu & Settings:** ChatGPT-style React portal-based floating account menu above the bottom sidebar profile trigger (`SidebarProfileMenu.jsx`) with a right-side account details submenu showing the signed-in user's registered email, avatar, role, and active checkmark, plus direct `Settings` (or `Student Workspace` in Admin) and `Log out` actions. Theme selection (`Light` / `Dark` persisted in `localStorage`) and a dedicated `Log out` button are also available on the Settings page.
+- **Real-Time Notification Drawer:** Topbar bell badge synchronized over Socket.IO that opens a right-side slide-over drawer with background blur, unread counts, All/Unread filtering, mark-as-read, mark-all-as-read, delete actions, keyboard focus trapping, and backward-compatible `/notifications` routing.
 - **Task Management & Attachments:** Create, filter, search, complete, edit, and delete user-isolated tasks with priorities, due dates, and file attachments (`multer`).
 - **Calendar & Activity History:** Interactive deadline calendar view and persistent audit trail of task, focus, and account events.
 - **Focus Zone (Pomodoro):** Configurable focus and break timer that records completed study sessions to MongoDB and triggers completion notifications.
-- **Real-Time Notification Drawer:** Topbar bell badge synchronized over Socket.IO that opens a blurred-backdrop slide-over drawer with unread counts, All/Unread filtering, mark-as-read, mark-all-as-read, delete actions, keyboard focus trapping, and backward-compatible `/notifications` routing.
 - **Analytics & Reports:** Productivity metrics and downloadable summary exports in formula-safe CSV and PDF (`pdfkit`) formats.
 - **AI Smart Study Planner:** Dedicated FastAPI + `scikit-learn` microservice that estimates task durations and generates prioritized study blocks from pending tasks and focus history.
 - **Authentication & Role-Based Admin Panel:** Email/password registration, Google Sign-In, mandatory 6-digit email OTP verification, welcome emails, and an Admin Panel for user management and system metrics.
@@ -44,6 +46,14 @@ TaskFlow is a full-stack student productivity web application designed to organi
 | **Caching & Rate Limiting** | Redis (`ioredis`) with automatic in-memory fallback |
 | **AI Microservice** | Python, FastAPI, Uvicorn, Pydantic, `scikit-learn` (`Ridge` regression) |
 | **API Documentation** | OpenAPI / Swagger UI (`swagger-ui-express`), Postman Collection |
+
+---
+
+## Frontend Architecture & UI Details
+
+- **WebGL2 Aurora & CSS Fallback:** `Aurora.jsx` implements the official React Bits WebGL2 shader (`Oklab`/`Oklch` color ramp) with `dpr={1}`, `IntersectionObserver` visibility gating, `visibilitychange` pausing when `document.hidden` is true, `prefers-reduced-motion` detection, and an automatic CSS gradient fallback (`aurora-fallback-light` / `aurora-fallback-dark`) if WebGL2 initialization fails or context is lost. `AuroraBackground.jsx` mounts a single persistent canvas per workspace layout (`AppLayout` and `AdminLayout`) inside `.aurora-bg-layer` (`position: sticky; top: 0; height: 100dvh; pointer-events: none;`).
+- **React Portal Account Menu:** `SidebarProfileMenu.jsx` renders the floating account menu and right-side account details submenu into `document.body` via `createPortal`, preventing clipping from sidebar scrolling and ensuring proper layering above Aurora while supporting pointer-bridge hover, outside-click dismissal, `Escape`, and arrow-key navigation.
+- **Responsive Layouts & Theme Persistence:** Desktop (`236px` expanded / `72px` collapsed) and mobile (`<= 768px` drawer) layouts share theme-matched CSS custom properties toggled via `data-theme="light" | "dark"` in Settings and persisted in `localStorage` (`taskflow_theme`).
 
 ---
 
@@ -74,7 +84,7 @@ TaskFlow/
 ├── frontend/                   # React 19 + Vite SPA
 │   ├── src/
 │   │   ├── api/                # API client helpers
-│   │   ├── components/         # Reusable UI primitives, TaskCard, TaskForm, NotificationDrawer, Aurora, SidebarProfileMenu
+│   │   ├── components/         # UI primitives, TaskCard, TaskForm, NotificationDrawer, Aurora (.jsx/.css), SidebarProfileMenu
 │   │   ├── context/            # AuthContext, TaskContext, NotificationContext
 │   │   ├── layouts/            # AppLayout, AdminLayout, AuthLayout
 │   │   └── pages/              # Dashboard, Tasks, Calendar, Focus, Analytics, Reports, AI Planner, Admin
