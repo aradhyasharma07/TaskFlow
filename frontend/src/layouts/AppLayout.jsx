@@ -31,6 +31,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useTasks } from '../context/TaskContext';
 import { useNotifications } from '../context/NotificationContext';
+import NotificationDrawer from '../components/NotificationDrawer';
 
 const NAV_GROUPS = [
   {
@@ -53,8 +54,7 @@ const NAV_GROUPS = [
     label: 'Productivity',
     items: [
       { to: '/focus', label: 'Focus Zone', icon: Timer },
-      { to: '/assistant', label: 'AI Planner', icon: Sparkles },
-      { to: '/notifications', label: 'Notifications', icon: Bell }
+      { to: '/assistant', label: 'AI Planner', icon: Sparkles }
     ]
   },
   {
@@ -74,7 +74,6 @@ const ROUTE_META = {
   '/reports': { group: 'Insights', title: 'Task Reports & Export' },
   '/focus': { group: 'Productivity', title: 'Focus Zone' },
   '/assistant': { group: 'Productivity', title: 'AI Smart Study Planner' },
-  '/notifications': { group: 'Productivity', title: 'Notifications' },
   '/settings': { group: 'System', title: 'Settings' }
 };
 
@@ -88,6 +87,7 @@ export default function AppLayout({ darkMode, toggleTheme }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const profileMenuRef = useRef(null);
 
@@ -95,6 +95,13 @@ export default function AppLayout({ darkMode, toggleTheme }) {
     setMobileNavOpen(false);
     setProfileMenuOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (location.state?.openNotifications) {
+      setNotificationsOpen(true);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, location.pathname, navigate]);
 
   useEffect(() => {
     function handleOutsideClick(e) {
@@ -163,9 +170,6 @@ export default function AppLayout({ darkMode, toggleTheme }) {
                       <Icon size={17} strokeWidth={1.9} />
                     </span>
                     {!sidebarCollapsed && <span className="sidebar-link-label">{item.label}</span>}
-                    {item.to === '/notifications' && unreadCount > 0 && (
-                      <span className="nav-unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
-                    )}
                   </NavLink>
                 );
               })}
@@ -225,8 +229,10 @@ export default function AppLayout({ darkMode, toggleTheme }) {
             <button
               type="button"
               className="btn-icon topbar-bell-btn"
-              onClick={() => navigate('/notifications')}
+              onClick={() => setNotificationsOpen(true)}
               aria-label={`Notifications (${unreadCount} unread)`}
+              aria-expanded={notificationsOpen}
+              aria-controls="notification-drawer"
               title="Notifications"
             >
               <Bell size={17} />
@@ -299,6 +305,11 @@ export default function AppLayout({ darkMode, toggleTheme }) {
           <Outlet />
         </main>
       </div>
+
+      <NotificationDrawer
+        open={notificationsOpen}
+        onClose={() => setNotificationsOpen(false)}
+      />
 
       {toast && (
         <div
