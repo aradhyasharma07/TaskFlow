@@ -24,6 +24,7 @@ TaskFlow is a full-stack student productivity web application designed to organi
 ## Key Features
 
 - **Global Official React Bits Aurora Background:** Persistent animated WebGL2 Aurora background (`Aurora.jsx` / `Aurora.css`) rendered across the entire authenticated student and admin workspace (including Settings) in both light and dark modes, with smooth wave motion, intro reveal, cursor interaction, `prefers-reduced-motion` support, automatic pausing when the browser tab is hidden, and a CSS gradient fallback if WebGL2 fails.
+- **Grainient Authentication Background:** Official React Bits WebGL2 Grainient background (`Grainient.jsx` / `Grainient.css`) rendered behind the right-side authentication panel across the shared Login, Registration, and OTP layout (`AuthLayout`), matching TaskFlow's indigo/blue/violet palette with interactive cursor stirring, click swirl, light/dark theme adaptation, `prefers-reduced-motion` support, and a CSS gradient fallback on WebGL2 failure (leaving the left promotional panel unchanged).
 - **Responsive Collapsible Sidebar & Minimal Header:** Compact, rounded, grouped sidebar inspired by React Bits App Sidebar 1 (`236px` expanded, `72px` collapsed icon-only with tooltips, collapse control above the footer, and mobile slide-in drawer) paired with a minimal topbar containing page breadcrumbs, title, mobile navigation trigger, and the notification bell.
 - **Floating Account Menu & Settings:** ChatGPT-style React portal-based floating account menu above the bottom sidebar profile trigger (`SidebarProfileMenu.jsx`) with a right-side account details submenu showing the signed-in user's registered email, avatar, role, and active checkmark, plus direct `Settings` (or `Student Workspace` in Admin) and `Log out` actions. Theme selection (`Light` / `Dark` persisted in `localStorage`) and a dedicated `Log out` button are also available on the Settings page.
 - **Real-Time Notification Drawer:** Topbar bell badge synchronized over Socket.IO that opens a right-side slide-over drawer with background blur, unread counts, All/Unread filtering, mark-as-read, mark-all-as-read, delete actions, keyboard focus trapping, and backward-compatible `/notifications` routing.
@@ -52,6 +53,7 @@ TaskFlow is a full-stack student productivity web application designed to organi
 ## Frontend Architecture & UI Details
 
 - **WebGL2 Aurora & CSS Fallback:** `Aurora.jsx` implements the official React Bits WebGL2 shader (`Oklab`/`Oklch` color ramp) with `dpr={1}`, `IntersectionObserver` visibility gating, `visibilitychange` pausing when `document.hidden` is true, `prefers-reduced-motion` detection, and an automatic CSS gradient fallback (`aurora-fallback-light` / `aurora-fallback-dark`) if WebGL2 initialization fails or context is lost. `AuroraBackground.jsx` mounts a single persistent canvas per workspace layout (`AppLayout` and `AdminLayout`) inside `.aurora-bg-layer` (`position: sticky; top: 0; height: 100dvh; pointer-events: none;`).
+- **WebGL2 Grainient Auth Panel & Fallback:** `Grainient.jsx` and `Grainient.css` render the official React Bits two-pass WebGL2 Grainient shader inside `AuthLayout`'s right-side `.auth-panel-bg` layer (`z-index: 0; pointer-events: none`) behind the centered Login, Registration, and OTP form card, supporting `dpr={1}`, `lightMode` theme adaptation, `prefers-reduced-motion`, hidden-tab pausing, and `.grainient-fallback-light` / `.grainient-fallback-dark` on WebGL2 failure.
 - **React Portal Account Menu:** `SidebarProfileMenu.jsx` renders the floating account menu and right-side account details submenu into `document.body` via `createPortal`, preventing clipping from sidebar scrolling and ensuring proper layering above Aurora while supporting pointer-bridge hover, outside-click dismissal, `Escape`, and arrow-key navigation.
 - **Responsive Layouts & Theme Persistence:** Desktop (`236px` expanded / `72px` collapsed) and mobile (`<= 768px` drawer) layouts share theme-matched CSS custom properties toggled via `data-theme="light" | "dark"` in Settings and persisted in `localStorage` (`taskflow_theme`).
 
@@ -84,7 +86,7 @@ TaskFlow/
 ├── frontend/                   # React 19 + Vite SPA
 │   ├── src/
 │   │   ├── api/                # API client helpers
-│   │   ├── components/         # UI primitives, TaskCard, TaskForm, NotificationDrawer, Aurora (.jsx/.css), SidebarProfileMenu
+│   │   ├── components/         # UI primitives, TaskCard, TaskForm, NotificationDrawer, Aurora (.jsx/.css), Grainient (.jsx/.css), SidebarProfileMenu
 │   │   ├── context/            # AuthContext, TaskContext, NotificationContext
 │   │   ├── layouts/            # AppLayout, AdminLayout, AuthLayout
 │   │   └── pages/              # Dashboard, Tasks, Calendar, Focus, Analytics, Reports, AI Planner, Admin

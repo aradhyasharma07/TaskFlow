@@ -13,6 +13,7 @@ import {
   Sun,
   Timer
 } from 'lucide-react';
+import Grainient from '../components/Grainient';
 
 const PLATFORM_HIGHLIGHTS = [
   {
@@ -86,6 +87,32 @@ export default function AuthLayout({ darkMode, toggleTheme, children }) {
       </aside>
 
       <main className="auth-panel">
+        <div className="auth-panel-bg" aria-hidden="true">
+          <Grainient
+            colors={['#090E1A', '#111827', '#5227FF', '#2563EB', '#7C3AED']}
+            angle={55}
+            flow={0.8}
+            silk={0.35}
+            grainAmount={0.08}
+            type="linear"
+            bands={1}
+            softness={1}
+            scale={1}
+            speed={1}
+            grainSize={1.2}
+            grainAnimated={true}
+            contrast={1}
+            saturation={1}
+            variation={0}
+            interactive={true}
+            stir={1}
+            clickSwirl={true}
+            intro={true}
+            lightMode={!darkMode}
+            dpr={1}
+          />
+        </div>
+
         <div className="auth-panel-topbar">
           <div className="auth-mobile-brand">
             <span className="auth-showcase-logo auth-showcase-logo-sm">
