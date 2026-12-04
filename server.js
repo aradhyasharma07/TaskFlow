@@ -38,6 +38,7 @@ const focusRoutes = require('./routes/focusRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const aiRoutes = require('./routes/aiRoutes');
 const reportRoutes = require('./routes/reportRoutes');
+const contactRoutes = require('./routes/contactRoutes');
 const academicDemoRoutes = require('./routes/academicDemoRoutes');
 
 const app = express();
@@ -198,6 +199,7 @@ function mountApiRoutes(prefix) {
     app.use(`${prefix}/notifications`, notificationRoutes);
     app.use(`${prefix}/ai`, aiRoutes);
     app.use(`${prefix}/reports`, reportRoutes);
+    app.use(`${prefix}/contact`, contactRoutes);
     app.use(`${prefix}/tips`, tipRoutes);
     app.use(`${prefix}/demos`, demoRoutes);
 }

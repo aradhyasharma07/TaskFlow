@@ -1,99 +1,224 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { BookOpen, ExternalLink, FolderGit2, MessageSquareText, UserCheck } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Loader2, Send } from 'lucide-react';
 import PublicPageLayout from '../layouts/PublicPageLayout';
+import { Alert } from '../components/ui';
+
+const EMAIL_REGEX = /^[^\s@<>()[\]\\,;:\s"]+@[^\s@<>()[\]\\,;:\s"]+\.[^\s@<>()[\]\\,;:\s"]{2,}$/;
+
+const INITIAL_FORM = {
+  name: '',
+  email: '',
+  subject: '',
+  message: ''
+};
 
 export default function ContactPage({ darkMode, toggleTheme }) {
+  const [form, setForm] = useState(INITIAL_FORM);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+  const inFlightRef = useRef(false);
+
+  const handleChange = (field) => (e) => {
+    const value = e.target.value;
+    setForm((prev) => ({ ...prev, [field]: value }));
+    if (error) setError('');
+    if (successMsg) setSuccessMsg('');
+  };
+
+  const validateForm = () => {
+    const name = form.name.trim();
+    const email = form.email.trim();
+    const subject = form.subject.trim();
+    const message = form.message.trim();
+
+    if (!name || name.length < 2 || name.length > 100) {
+      return 'Please enter your name (2 to 100 characters).';
+    }
+    if (!email || email.length > 254 || !EMAIL_REGEX.test(email)) {
+      return 'Please enter a valid email address.';
+    }
+    if (!subject || subject.length < 3 || subject.length > 150) {
+      return 'Please enter a subject (3 to 150 characters).';
+    }
+    if (!message || message.length < 10 || message.length > 2000) {
+      return 'Please enter a message (10 to 2000 characters).';
+    }
+    return '';
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (inFlightRef.current || submitting) return;
+
+    const validationError = validateForm();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    inFlightRef.current = true;
+    setSubmitting(true);
+    setError('');
+    setSuccessMsg('');
+
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          email: form.email.trim(),
+          subject: form.subject.trim(),
+          message: form.message.trim()
+        })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `Unable to send your message (${res.status}).`);
+      }
+
+      setSuccessMsg(
+        data.confirmationSent
+          ? 'Your message has been sent. A confirmation email has also been sent to your inbox.'
+          : 'Your message has been received by the TaskFlow team.'
+      );
+      setForm(INITIAL_FORM);
+    } catch (err) {
+      setError(err.message || 'Unable to deliver your message right now. Please try again later.');
+    } finally {
+      inFlightRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
   return (
     <PublicPageLayout darkMode={darkMode} toggleTheme={toggleTheme}>
-      <section className="public-hero">
-        <span className="public-eyebrow">Contact</span>
-        <h1 className="public-title">Project Maintainer &amp; Channels</h1>
-        <p className="public-lead">
-          Reach the TaskFlow maintainer through the verified GitHub repository and issue tracker.
-        </p>
-      </section>
-
-      <div className="public-card-grid public-grid-2">
-        <article className="panel-card public-card">
-          <div className="public-card-icon">
-            <UserCheck size={19} aria-hidden="true" />
-          </div>
-          <h2 className="public-card-title">Maintainer &amp; Contributors</h2>
-          <p className="public-card-text">
-            TaskFlow is maintained by <strong>Aradhya Sharma</strong> (
-            <a
-              href="https://github.com/aradhyasharma07"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="public-inline-link"
-            >
-              @aradhyasharma07
-            </a>
-            ) with contributors Aradhya, Aaryan, and Gunit.
+      <div className="public-contact-wrapper">
+        <section className="public-contact-header">
+          <h1 className="public-title">Contact Us</h1>
+          <p className="public-lead">
+            Have a question, suggestion or feedback? Send a message to the TaskFlow team.
           </p>
-          <p className="public-card-text" style={{ marginTop: '0.6rem' }}>
-            Note: No public support email address or LinkedIn profile is configured in the
-            repository. Please use the verified GitHub channels below for inquiries or bug reports.
-          </p>
-        </article>
+        </section>
 
-        <article className="panel-card public-card">
-          <div className="public-card-icon">
-            <FolderGit2 size={19} aria-hidden="true" />
-          </div>
-          <h2 className="public-card-title">Verified Repository Links</h2>
-          <div className="public-contact-links">
-            <a
-              href="https://github.com/aradhyasharma07/TaskFlow"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-secondary public-contact-btn"
-            >
-              <FolderGit2 size={16} aria-hidden="true" />
-              <span>GitHub Repository</span>
-              <ExternalLink size={14} aria-hidden="true" />
-            </a>
-            <a
-              href="https://github.com/aradhyasharma07/TaskFlow/issues"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-secondary public-contact-btn"
-            >
-              <MessageSquareText size={16} aria-hidden="true" />
-              <span>GitHub Issues &amp; Bug Reports</span>
-              <ExternalLink size={14} aria-hidden="true" />
-            </a>
-            <a
-              href="https://github.com/aradhyasharma07/TaskFlow#readme"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-secondary public-contact-btn"
-            >
-              <BookOpen size={16} aria-hidden="true" />
-              <span>Project Documentation</span>
-              <ExternalLink size={14} aria-hidden="true" />
-            </a>
-          </div>
-        </article>
+        <section className="panel-card public-contact-form-card">
+          {error && (
+            <Alert variant="error" className="public-contact-alert">
+              {error}
+            </Alert>
+          )}
+          {successMsg && (
+            <Alert variant="success" className="public-contact-alert">
+              {successMsg}
+            </Alert>
+          )}
+
+          <form onSubmit={handleSubmit} noValidate className="public-contact-form">
+            <div className="public-contact-row">
+              <div className="form-group">
+                <label htmlFor="contact-name" className="form-label">
+                  Name
+                </label>
+                <input
+                  id="contact-name"
+                  name="name"
+                  type="text"
+                  className="form-input"
+                  placeholder="Your name"
+                  value={form.name}
+                  onChange={handleChange('name')}
+                  maxLength={100}
+                  required
+                  disabled={submitting}
+                  autoComplete="name"
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="contact-email" className="form-label">
+                  Email
+                </label>
+                <input
+                  id="contact-email"
+                  name="email"
+                  type="email"
+                  className="form-input"
+                  placeholder="you@example.com"
+                  value={form.email}
+                  onChange={handleChange('email')}
+                  maxLength={254}
+                  required
+                  disabled={submitting}
+                  autoComplete="email"
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="contact-subject" className="form-label">
+                Subject
+              </label>
+              <input
+                id="contact-subject"
+                name="subject"
+                type="text"
+                className="form-input"
+                placeholder="How can we help?"
+                value={form.subject}
+                onChange={handleChange('subject')}
+                maxLength={150}
+                required
+                disabled={submitting}
+              />
+            </div>
+
+            <div className="form-group">
+              <div className="public-contact-label-row">
+                <label htmlFor="contact-message" className="form-label">
+                  Message
+                </label>
+                <span className="public-contact-char-count">
+                  {form.message.length} / 2000
+                </span>
+              </div>
+              <textarea
+                id="contact-message"
+                name="message"
+                rows={5}
+                className="form-input public-contact-textarea"
+                placeholder="Write your message here..."
+                value={form.message}
+                onChange={handleChange('message')}
+                maxLength={2000}
+                required
+                disabled={submitting}
+              />
+            </div>
+
+            <div className="public-contact-actions">
+              <button
+                type="submit"
+                className="btn btn-primary public-contact-submit"
+                disabled={submitting}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 size={16} className="ui-spinner" aria-hidden="true" />
+                    Sending message...
+                  </>
+                ) : (
+                  <>
+                    <Send size={16} aria-hidden="true" />
+                    Send message
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </section>
       </div>
-
-      <section className="public-cta-strip panel-card">
-        <div>
-          <h2 className="public-card-title">Ready to get started?</h2>
-          <p className="public-card-text">
-            Return to the TaskFlow sign-in screen or review the troubleshooting guide.
-          </p>
-        </div>
-        <div className="public-cta-actions">
-          <Link to="/support" className="btn btn-secondary">
-            Help &amp; Support
-          </Link>
-          <Link to="/login" className="btn btn-primary">
-            Sign In
-          </Link>
-        </div>
-      </section>
     </PublicPageLayout>
   );
 }

@@ -4911,6 +4911,70 @@ input[type="file"]::file-selector-button:hover {
   justify-content: flex-start;
 }
 
+.public-contact-wrapper {
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.public-contact-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.public-contact-form-card {
+  padding: 1.75rem;
+}
+
+.public-contact-alert {
+  margin-bottom: 1.1rem;
+}
+
+.public-contact-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.public-contact-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.public-contact-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.public-contact-char-count {
+  font-size: 0.75rem;
+  color: var(--color-text-light);
+  font-variant-numeric: tabular-nums;
+}
+
+.public-contact-textarea {
+  resize: vertical;
+  min-height: 132px;
+  line-height: 1.55;
+}
+
+.public-contact-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 0.25rem;
+}
+
+.public-contact-submit {
+  min-width: 168px;
+}
+
 .public-cta-strip {
   display: flex;
   align-items: center;
@@ -4939,8 +5003,15 @@ input[type="file"]::file-selector-button:hover {
   .public-footer-grid,
   .public-grid-2,
   .public-grid-3,
-  .public-stack-row {
+  .public-stack-row,
+  .public-contact-row {
     grid-template-columns: 1fr;
+  }
+  .public-contact-form-card {
+    padding: 1.25rem;
+  }
+  .public-contact-submit {
+    width: 100%;
   }
   .public-footer-inner {
     padding: 2.5rem 1.15rem 1.5rem;

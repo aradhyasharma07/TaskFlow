@@ -135,16 +135,18 @@ function encodeMimeSubject(subject) {
     return `=?UTF-8?B?${Buffer.from(safe, 'utf8').toString('base64')}?=`;
 }
 
-function buildRawMimeMessage({ fromName, fromEmail, to, subject, text, html }) {
+function buildRawMimeMessage({ fromName, fromEmail, to, replyTo = '', subject, text, html }) {
     const safeFromEmail = assertSafeHeaderValue(fromEmail, 'senderEmail');
     const safeFromName = assertSafeHeaderValue(fromName, 'senderName').replace(/"/g, '');
     const safeTo = assertSafeHeaderValue(to, 'to');
+    const safeReplyTo = replyTo ? assertSafeHeaderValue(replyTo, 'replyTo') : '';
     const encodedSubject = encodeMimeSubject(subject);
     const boundary = `taskflow_${crypto.randomBytes(12).toString('hex')}`;
 
     const lines = [
         `From: "${safeFromName}" <${safeFromEmail}>`,
         `To: ${safeTo}`,
+        ...(safeReplyTo ? [`Reply-To: ${safeReplyTo}`] : []),
         `Subject: ${encodedSubject}`,
         'MIME-Version: 1.0',
         `Content-Type: multipart/alternative; boundary="${boundary}"`,
@@ -215,13 +217,14 @@ function createTransporter() {
     return { transporter, cfg };
 }
 
-async function sendViaSmtp({ to, subject, text, html }) {
+async function sendViaSmtp({ to, replyTo = '', subject, text, html }) {
     const { transporter, cfg } = createTransporter();
 
     try {
         const info = await transporter.sendMail({
             from: `"${cfg.fromName}" <${cfg.user}>`,
             to,
+            ...(replyTo ? { replyTo: assertSafeHeaderValue(replyTo, 'replyTo') } : {}),
             subject,
             text,
             html
@@ -245,7 +248,7 @@ async function sendViaSmtp({ to, subject, text, html }) {
     }
 }
 
-async function sendViaBrevo({ to, recipientName, subject, text, html }) {
+async function sendViaBrevo({ to, recipientName, replyTo = '', subject, text, html }) {
     const cfg = getBrevoConfig();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), cfg.timeoutMs);
@@ -261,6 +264,7 @@ async function sendViaBrevo({ to, recipientName, subject, text, html }) {
                 ...(recipientName ? { name: recipientName } : {})
             }
         ],
+        ...(replyTo ? { replyTo: { email: assertSafeHeaderValue(replyTo, 'replyTo') } } : {}),
         subject,
         htmlContent: html,
         textContent: text
@@ -325,12 +329,13 @@ async function sendViaBrevo({ to, recipientName, subject, text, html }) {
     }
 }
 
-async function sendViaGmail({ to, subject, text, html }) {
+async function sendViaGmail({ to, replyTo = '', subject, text, html }) {
     const cfg = getGmailConfig();
     const raw = buildRawMimeMessage({
         fromName: cfg.senderName,
         fromEmail: cfg.senderEmail,
         to,
+        replyTo,
         subject,
         text,
         html
@@ -418,15 +423,15 @@ async function sendViaGmail({ to, subject, text, html }) {
 /**
  * Reusable provider-aware email dispatcher (usable by OTP, Welcome, and future Forgot Password).
  */
-async function sendEmail({ to, recipientName = '', subject, text, html }) {
+async function sendEmail({ to, recipientName = '', replyTo = '', subject, text, html }) {
     const provider = getEmailProvider();
     if (provider === 'brevo') {
-        return await sendViaBrevo({ to, recipientName, subject, text, html });
+        return await sendViaBrevo({ to, recipientName, replyTo, subject, text, html });
     }
     if (provider === 'gmail') {
-        return await sendViaGmail({ to, subject, text, html });
+        return await sendViaGmail({ to, replyTo, subject, text, html });
     }
-    return await sendViaSmtp({ to, subject, text, html });
+    return await sendViaSmtp({ to, replyTo, subject, text, html });
 }
 
 /**
@@ -564,6 +569,96 @@ async function sendWelcomeEmail({ to, name, authProvider }) {
     });
 }
 
+function getContactRecipientEmail() {
+    const recipient = (process.env.CONTACT_RECIPIENT_EMAIL || '').trim();
+    if (!recipient || !/^[^\s@<>()[\]\\,;:\s"]+@[^\s@<>()[\]\\,;:\s"]+\.[^\s@<>()[\]\\,;:\s"]{2,}$/.test(recipient)) {
+        const err = new Error('Contact inbox is not configured. Please try again later.');
+        err.statusCode = 503;
+        throw err;
+    }
+    return assertSafeHeaderValue(recipient, 'CONTACT_RECIPIENT_EMAIL');
+}
+
+async function sendContactNotificationEmail({ name, email, subject, message }) {
+    const recipientEmail = getContactRecipientEmail();
+    const safeName = assertSafeHeaderValue(name, 'name');
+    const safeEmail = assertSafeHeaderValue(email, 'email');
+    const safeSubject = assertSafeHeaderValue(subject, 'subject');
+    const safeMessage = String(message || '').trim();
+
+    const text = [
+        'New Contact Form Submission — TaskFlow',
+        '',
+        `Name: ${safeName}`,
+        `Email: ${safeEmail}`,
+        `Subject: ${safeSubject}`,
+        '',
+        'Message:',
+        safeMessage
+    ].join('\n');
+
+    const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 12px; color: #1f2937;">
+            <h2 style="color: #4f46e5; margin-top: 0;">New Contact Message — TaskFlow</h2>
+            <p style="margin: 6px 0;"><strong>Name:</strong> ${escapeHtml(safeName)}</p>
+            <p style="margin: 6px 0;"><strong>Email:</strong> ${escapeHtml(safeEmail)}</p>
+            <p style="margin: 6px 0;"><strong>Subject:</strong> ${escapeHtml(safeSubject)}</p>
+            <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; margin-top: 16px; white-space: pre-wrap; line-height: 1.6;">${escapeHtml(safeMessage)}</div>
+        </div>
+    `;
+
+    return await sendEmail({
+        to: recipientEmail,
+        recipientName: 'TaskFlow Support',
+        replyTo: safeEmail,
+        subject: `[TaskFlow Contact] ${safeSubject}`,
+        text,
+        html
+    });
+}
+
+async function sendContactConfirmationEmail({ to, name, subject, message }) {
+    const safeEmail = assertSafeHeaderValue(to, 'email');
+    const safeName = assertSafeHeaderValue(name || 'there', 'name');
+    const safeSubject = assertSafeHeaderValue(subject, 'subject');
+    const summaryMessage = String(message || '').trim().slice(0, 600);
+
+    const text = [
+        `Hello ${safeName},`,
+        '',
+        'Thank you for contacting TaskFlow.',
+        'Your message has been received by our team.',
+        '',
+        `Subject: ${safeSubject}`,
+        'Message summary:',
+        summaryMessage,
+        '',
+        'Best regards,',
+        'The TaskFlow Team'
+    ].join('\n');
+
+    const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 12px; color: #1f2937;">
+            <h2 style="color: #4f46e5; margin-top: 0;">We received your message</h2>
+            <p>Hello ${escapeHtml(safeName)},</p>
+            <p>Thank you for contacting TaskFlow. Your message has been received.</p>
+            <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; margin: 16px 0;">
+                <p style="margin: 0 0 8px 0;"><strong>Subject:</strong> ${escapeHtml(safeSubject)}</p>
+                <p style="margin: 0; white-space: pre-wrap; color: #374151;">${escapeHtml(summaryMessage)}</p>
+            </div>
+            <p style="color: #6b7280; font-size: 13px; margin-bottom: 0;">The TaskFlow Team</p>
+        </div>
+    `;
+
+    return await sendEmail({
+        to: safeEmail,
+        recipientName: safeName,
+        subject: 'We received your message | TaskFlow',
+        text,
+        html
+    });
+}
+
 module.exports = {
     BREVO_API_ENDPOINT,
     GMAIL_SEND_ENDPOINT,
@@ -572,11 +667,14 @@ module.exports = {
     getSmtpConfig,
     getBrevoConfig,
     getGmailConfig,
+    getContactRecipientEmail,
     buildRawMimeMessage,
     buildTransportOptions,
     sanitizeSmtpError,
     sendEmail,
     sendOtpEmail,
     sendWelcomeEmail,
+    sendContactNotificationEmail,
+    sendContactConfirmationEmail,
     sendSmtpTestEmail
 };
