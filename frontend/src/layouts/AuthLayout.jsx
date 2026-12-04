@@ -14,6 +14,7 @@ import {
   Timer
 } from 'lucide-react';
 import Grainient from '../components/Grainient';
+import PublicFooter from '../components/PublicFooter';
 
 const PLATFORM_HIGHLIGHTS = [
   {
@@ -40,7 +41,8 @@ const PLATFORM_HIGHLIGHTS = [
 
 export default function AuthLayout({ darkMode, toggleTheme, children }) {
   return (
-    <div className="auth-split-shell">
+    <div className="public-auth-page-shell">
+      <div className="auth-split-shell">
       <aside className="auth-showcase" aria-label="TaskFlow Platform Overview">
         <div className="auth-showcase-pattern" aria-hidden="true" />
         <div className="auth-showcase-inner">
@@ -138,6 +140,8 @@ export default function AuthLayout({ darkMode, toggleTheme, children }) {
           <div className="auth-form-card">{children}</div>
         </div>
       </main>
+      </div>
+      <PublicFooter />
     </div>
   );
 }

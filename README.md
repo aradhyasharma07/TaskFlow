@@ -25,6 +25,7 @@ TaskFlow is a full-stack student productivity web application designed to organi
 
 - **Global Official React Bits Aurora Background:** Persistent animated WebGL2 Aurora background (`Aurora.jsx` / `Aurora.css`) rendered across the entire authenticated student and admin workspace (including Settings) in both light and dark modes, with smooth wave motion, intro reveal, cursor interaction, `prefers-reduced-motion` support, automatic pausing when the browser tab is hidden, and a CSS gradient fallback if WebGL2 fails.
 - **Grainient Authentication Background:** Official React Bits WebGL2 Grainient background (`Grainient.jsx` / `Grainient.css`) rendered behind the right-side authentication panel across the shared Login, Registration, and OTP layout (`AuthLayout`), matching TaskFlow's indigo/blue/violet palette with interactive cursor stirring, click swirl, light/dark theme adaptation, `prefers-reduced-motion` support, and a CSS gradient fallback on WebGL2 failure (leaving the left promotional panel unchanged).
+- **Public Footer & Informational Pages:** Full-width, responsive four-column public footer (`PublicFooter.jsx`) placed below the split-screen authentication layout and across all public routes (two-column on tablet, stacked on mobile), with Light/Dark theme support, functional navigation and repository resource links, an MIT License bottom bar, and reduced-motion-aware `Back to top` smooth scrolling. Includes seven public routes accessible without login (`/about`, `/features`, `/how-it-works`, `/contact`, `/user-guide`, `/faqs` with an interactive accordion, and `/support`).
 - **Responsive Collapsible Sidebar & Minimal Header:** Compact, rounded, grouped sidebar inspired by React Bits App Sidebar 1 (`236px` expanded, `72px` collapsed icon-only with tooltips, collapse control above the footer, and mobile slide-in drawer) paired with a minimal topbar containing page breadcrumbs, title, mobile navigation trigger, and the notification bell.
 - **Floating Account Menu & Settings:** ChatGPT-style React portal-based floating account menu above the bottom sidebar profile trigger (`SidebarProfileMenu.jsx`) with a right-side account details submenu showing the signed-in user's registered email, avatar, role, and active checkmark, plus direct `Settings` (or `Student Workspace` in Admin) and `Log out` actions. Theme selection (`Light` / `Dark` persisted in `localStorage`) and a dedicated `Log out` button are also available on the Settings page.
 - **Real-Time Notification Drawer:** Topbar bell badge synchronized over Socket.IO that opens a right-side slide-over drawer with background blur, unread counts, All/Unread filtering, mark-as-read, mark-all-as-read, delete actions, keyboard focus trapping, and backward-compatible `/notifications` routing.
@@ -56,6 +57,7 @@ TaskFlow is a full-stack student productivity web application designed to organi
 - **WebGL2 Grainient Auth Panel & Fallback:** `Grainient.jsx` and `Grainient.css` render the official React Bits two-pass WebGL2 Grainient shader inside `AuthLayout`'s right-side `.auth-panel-bg` layer (`z-index: 0; pointer-events: none`) behind the centered Login, Registration, and OTP form card, supporting `dpr={1}`, `lightMode` theme adaptation, `prefers-reduced-motion`, hidden-tab pausing, and `.grainient-fallback-light` / `.grainient-fallback-dark` on WebGL2 failure.
 - **React Portal Account Menu:** `SidebarProfileMenu.jsx` renders the floating account menu and right-side account details submenu into `document.body` via `createPortal`, preventing clipping from sidebar scrolling and ensuring proper layering above Aurora while supporting pointer-bridge hover, outside-click dismissal, `Escape`, and arrow-key navigation.
 - **Responsive Layouts & Theme Persistence:** Desktop (`236px` expanded / `72px` collapsed) and mobile (`<= 768px` drawer) layouts share theme-matched CSS custom properties toggled via `data-theme="light" | "dark"` in Settings and persisted in `localStorage` (`taskflow_theme`).
+- **Public Pages & Express SPA Routing:** `PublicPageLayout.jsx` and `PublicFooter.jsx` provide consistent Light/Dark public navigation and informational pages (`/about`, `/features`, `/how-it-works`, `/contact`, `/user-guide`, `/faqs`, `/support`), all registered in `REACT_SPA_ROUTES` inside `server.js` so direct URL access and browser refreshes work seamlessly in production.
 
 ---
 
@@ -86,10 +88,10 @@ TaskFlow/
 ├── frontend/                   # React 19 + Vite SPA
 │   ├── src/
 │   │   ├── api/                # API client helpers
-│   │   ├── components/         # UI primitives, TaskCard, TaskForm, NotificationDrawer, Aurora (.jsx/.css), Grainient (.jsx/.css), SidebarProfileMenu
+│   │   ├── components/         # UI primitives, TaskCard, TaskForm, NotificationDrawer, Aurora (.jsx/.css), Grainient (.jsx/.css), SidebarProfileMenu, PublicFooter
 │   │   ├── context/            # AuthContext, TaskContext, NotificationContext
-│   │   ├── layouts/            # AppLayout, AdminLayout, AuthLayout
-│   │   └── pages/              # Dashboard, Tasks, Calendar, Focus, Analytics, Reports, AI Planner, Admin
+│   │   ├── layouts/            # AppLayout, AdminLayout, AuthLayout, PublicPageLayout
+│   │   └── pages/              # Dashboard, Tasks, Calendar, Focus, Analytics, Reports, AI Planner, Admin, Public Info Pages (About, Features, HowItWorks, UserGuide, Faqs, Support, Contact)
 │   └── package.json
 ├── middleware/                 # JWT/OTP auth, rate limiting, validation, upload, error handling
 ├── models/                     # Mongoose schemas (User, Task, FocusSession, Notification, StudyPlan, etc.)

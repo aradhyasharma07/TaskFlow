@@ -4,7 +4,7 @@
 // ==============================================================================
 
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { TaskProvider } from './context/TaskContext';
 import { NotificationProvider } from './context/NotificationContext';
@@ -14,6 +14,13 @@ import AdminLayout from './layouts/AdminLayout';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import OtpVerifyPage from './pages/OtpVerifyPage';
+import AboutPage from './pages/AboutPage';
+import FeaturesPage from './pages/FeaturesPage';
+import HowItWorksPage from './pages/HowItWorksPage';
+import ContactPage from './pages/ContactPage';
+import UserGuidePage from './pages/UserGuidePage';
+import FaqsPage from './pages/FaqsPage';
+import SupportPage from './pages/SupportPage';
 import DashboardPage from './pages/DashboardPage';
 import TasksPage from './pages/TasksPage';
 import CalendarPage from './pages/CalendarPage';
@@ -26,6 +33,14 @@ import AIPlannerPage from './pages/AIPlannerPage';
 import SettingsPage from './pages/SettingsPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminUsersPage from './pages/AdminUsersPage';
+
+function ScrollToTopOnRouteChange() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
 
 export default function App() {
   const [darkMode, setDarkMode] = useState(() => {
@@ -47,6 +62,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter basename={routerBase}>
+        <ScrollToTopOnRouteChange />
         <Routes>
           <Route
             path="/login"
@@ -67,6 +83,35 @@ export default function App() {
           <Route
             path="/verify-otp"
             element={<OtpVerifyPage darkMode={darkMode} toggleTheme={toggleTheme} />}
+          />
+
+          <Route
+            path="/about"
+            element={<AboutPage darkMode={darkMode} toggleTheme={toggleTheme} />}
+          />
+          <Route
+            path="/features"
+            element={<FeaturesPage darkMode={darkMode} toggleTheme={toggleTheme} />}
+          />
+          <Route
+            path="/how-it-works"
+            element={<HowItWorksPage darkMode={darkMode} toggleTheme={toggleTheme} />}
+          />
+          <Route
+            path="/contact"
+            element={<ContactPage darkMode={darkMode} toggleTheme={toggleTheme} />}
+          />
+          <Route
+            path="/user-guide"
+            element={<UserGuidePage darkMode={darkMode} toggleTheme={toggleTheme} />}
+          />
+          <Route
+            path="/faqs"
+            element={<FaqsPage darkMode={darkMode} toggleTheme={toggleTheme} />}
+          />
+          <Route
+            path="/support"
+            element={<SupportPage darkMode={darkMode} toggleTheme={toggleTheme} />}
           />
 
           <Route
