@@ -25,7 +25,7 @@ TaskFlow is a full-stack student productivity web application designed to organi
 
 - **Global Official React Bits Aurora Background:** Persistent animated WebGL2 Aurora background (`Aurora.jsx` / `Aurora.css`) rendered across the entire authenticated student and admin workspace (including Settings) in both light and dark modes, with smooth wave motion, intro reveal, cursor interaction, `prefers-reduced-motion` support, automatic pausing when the browser tab is hidden, and a CSS gradient fallback if WebGL2 fails.
 - **Grainient Authentication Background:** Official React Bits WebGL2 Grainient background (`Grainient.jsx` / `Grainient.css`) rendered behind the right-side authentication panel across the shared Login, Registration, and OTP layout (`AuthLayout`), matching TaskFlow's indigo/blue/violet palette with interactive cursor stirring, click swirl, light/dark theme adaptation, `prefers-reduced-motion` support, and a CSS gradient fallback on WebGL2 failure (leaving the left promotional panel unchanged).
-- **Public Footer & Informational Pages:** Full-width, responsive four-column public footer (`PublicFooter.jsx`) placed below the split-screen authentication layout and across all public routes (two-column on tablet, stacked on mobile), with Light/Dark theme support, functional navigation and repository resource links, an MIT License bottom bar, and reduced-motion-aware `Back to top` smooth scrolling. Includes seven public routes accessible without login (`/about`, `/features`, `/how-it-works`, `/contact` with a functional Contact Us form, `/user-guide`, `/faqs` with an interactive accordion, and `/support`).
+- **Public Footer & Informational Pages:** Full-width, responsive four-column public footer (`PublicFooter.jsx`) placed below the split-screen authentication layout and across all public routes (two-column on tablet, stacked on mobile), with Light/Dark theme support, functional navigation and repository resource links, an MIT License bottom bar, and reduced-motion-aware `Back to top` smooth scrolling. Includes seven public routes accessible without login (`/about`, `/features`, `/how-it-works`, `/contact` with a functional Contact Us form backed by `POST /api/contact`, Gmail/Brevo/SMTP delivery, and visitor confirmation emails, `/user-guide`, `/faqs` with an interactive accordion, and `/support`).
 - **Responsive Collapsible Sidebar & Minimal Header:** Compact, rounded, grouped sidebar inspired by React Bits App Sidebar 1 (`236px` expanded, `72px` collapsed icon-only with tooltips, collapse control above the footer, and mobile slide-in drawer) paired with a minimal topbar containing page breadcrumbs, title, mobile navigation trigger, and the notification bell.
 - **Floating Account Menu & Settings:** ChatGPT-style React portal-based floating account menu above the bottom sidebar profile trigger (`SidebarProfileMenu.jsx`) with a right-side account details submenu showing the signed-in user's registered email, avatar, role, and active checkmark, plus direct `Settings` (or `Student Workspace` in Admin) and `Log out` actions. Theme selection (`Light` / `Dark` persisted in `localStorage`) and a dedicated `Log out` button are also available on the Settings page.
 - **Real-Time Notification Drawer:** Topbar bell badge synchronized over Socket.IO that opens a right-side slide-over drawer with background blur, unread counts, All/Unread filtering, mark-as-read, mark-all-as-read, delete actions, keyboard focus trapping, and backward-compatible `/notifications` routing.
@@ -95,8 +95,8 @@ TaskFlow/
 │   └── package.json
 ├── middleware/                 # JWT/OTP auth, rate limiting, validation, upload, error handling
 ├── models/                     # Mongoose schemas (User, Task, FocusSession, Notification, StudyPlan, etc.)
-├── routes/                     # Express API route modules
-├── scripts/                    # Verification, admin setup, migration, and cleanup utilities
+├── routes/                     # Express API route modules (auth, tasks, focus, notifications, contact, analytics, reports, ai, admin)
+├── scripts/                    # Verification, unit tests (testPhase40A, testContactUs), admin setup, migration, and cleanup utilities
 ├── services/                   # Email providers, OTP, Socket.IO, AI client, reports, deadlines, cache
 ├── .env.example                # Environment variable template
 ├── LICENSE                     # MIT License
@@ -238,7 +238,7 @@ TaskFlow is deployed on **Render** (`https://taskflow-bzna.onrender.com`):
 
 - **Web Service:** Node.js / Express 5 server builds and serves the static React SPA (`frontend/dist`), REST API, and Socket.IO server from a single origin.
 - **Database:** MongoDB Atlas stores users, tasks, OTP challenges, activity logs, focus sessions, notifications, and study plans.
-- **Email Delivery:** Supports HTTPS transactional email providers (**Brevo** and **Gmail REST API**) in addition to SMTP so OTP and welcome emails work reliably on PaaS hosts that restrict outbound SMTP ports.
+- **Email Delivery:** Supports HTTPS transactional email providers (**Brevo** and **Gmail REST API**) in addition to SMTP so OTP, welcome, and Contact Us emails (targeting `CONTACT_RECIPIENT_EMAIL`) work reliably on PaaS hosts that restrict outbound SMTP ports.
 - **AI Service:** Runs the `ai-service/` FastAPI application over HTTP authenticated with `AI_SERVICE_API_KEY`.
 
 ---
