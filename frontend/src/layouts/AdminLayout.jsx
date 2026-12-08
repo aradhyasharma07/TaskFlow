@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import AuroraBackground from '../components/AuroraBackground';
 import SidebarProfileMenu from '../components/SidebarProfileMenu';
+import LiquidGlassSurface from '../components/LiquidGlassSurface';
 
 const ADMIN_NAV_ITEMS = [
   { to: '/admin', label: 'Admin Overview', icon: Shield, end: true },
@@ -34,6 +35,7 @@ export default function AdminLayout({ darkMode }) {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarLiquidStatus, setSidebarLiquidStatus] = useState({ active: false, engine: 'css-fallback' });
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -44,6 +46,8 @@ export default function AdminLayout({ darkMode }) {
 
   return (
     <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      <AuroraBackground darkMode={darkMode} />
+
       {mobileNavOpen && (
         <div
           className="sidebar-backdrop"
@@ -52,7 +56,23 @@ export default function AdminLayout({ darkMode }) {
         />
       )}
 
-      <aside className={`app-sidebar app-sidebar-pro ${mobileNavOpen ? 'open' : ''}`} aria-label="Admin Navigation">
+      <aside
+        className={`app-sidebar app-sidebar-pro ${mobileNavOpen ? 'open' : ''}${
+          sidebarLiquidStatus.active ? ' sidebar-liquidgl-active' : ''
+        }`}
+        aria-label="Admin Navigation"
+      >
+        <LiquidGlassSurface
+          enabled={true}
+          darkMode={darkMode}
+          darkTint="rgba(15, 23, 42, 0.78)"
+          lightTint="rgba(255, 255, 255, 0.80)"
+          snapshotSelector=".aurora-bg-layer"
+          dynamicSelector=".aurora-canvas"
+          targetClassName="sidebar-liquidgl-lens"
+          onStatusChange={setSidebarLiquidStatus}
+        />
+
         <div className="sidebar-brand">
           <div className="sidebar-brand-left">
             <span className="sidebar-brand-mark" aria-hidden="true">
@@ -136,8 +156,6 @@ export default function AdminLayout({ darkMode }) {
       </aside>
 
       <div className="app-main-area">
-        <AuroraBackground darkMode={darkMode} />
-
         <header className="topbar topbar-pro">
           <div className="topbar-left">
             <button

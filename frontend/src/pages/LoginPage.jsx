@@ -67,7 +67,7 @@ export default function LoginPage({ darkMode, toggleTheme }) {
   }, []);
 
   return (
-    <AuthLayout darkMode={darkMode} toggleTheme={toggleTheme}>
+    <AuthLayout darkMode={darkMode} toggleTheme={toggleTheme} enableLiquidGlass={true}>
       <div className="auth-card-header">
         <h1 className="auth-heading">Welcome back</h1>
         <p className="auth-subheading">

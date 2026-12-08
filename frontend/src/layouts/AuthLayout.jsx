@@ -3,7 +3,7 @@
 // File: frontend/src/layouts/AuthLayout.jsx
 // ==============================================================================
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Bell,
   CheckSquare,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import Grainient from '../components/Grainient';
 import PublicFooter from '../components/PublicFooter';
+import LiquidGlassSurface from '../components/LiquidGlassSurface';
 
 const PLATFORM_HIGHLIGHTS = [
   {
@@ -39,7 +40,9 @@ const PLATFORM_HIGHLIGHTS = [
   }
 ];
 
-export default function AuthLayout({ darkMode, toggleTheme, children }) {
+export default function AuthLayout({ darkMode, toggleTheme, enableLiquidGlass = false, children }) {
+  const [liquidStatus, setLiquidStatus] = useState({ active: false, engine: 'css-fallback' });
+
   return (
     <div className="public-auth-page-shell">
       <div className="auth-split-shell">
@@ -137,7 +140,24 @@ export default function AuthLayout({ darkMode, toggleTheme, children }) {
         </div>
 
         <div className="auth-panel-body">
-          <div className="auth-form-card">{children}</div>
+          <div
+            className={`auth-form-card${enableLiquidGlass ? ' auth-form-card-liquidgl' : ''}${
+              enableLiquidGlass && liquidStatus.active ? ' auth-form-card-liquidgl-active' : ''
+            }`}
+          >
+            {enableLiquidGlass && (
+              <LiquidGlassSurface
+                enabled={true}
+                darkMode={darkMode}
+                snapshotSelector=".auth-panel-bg"
+                dynamicSelector=".grainient-canvas"
+                onStatusChange={setLiquidStatus}
+              />
+            )}
+            <div className={enableLiquidGlass ? 'auth-form-card-content' : undefined}>
+              {children}
+            </div>
+          </div>
         </div>
       </main>
       </div>

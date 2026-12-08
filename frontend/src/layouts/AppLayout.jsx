@@ -30,6 +30,7 @@ import { useNotifications } from '../context/NotificationContext';
 import NotificationDrawer from '../components/NotificationDrawer';
 import AuroraBackground from '../components/AuroraBackground';
 import SidebarProfileMenu from '../components/SidebarProfileMenu';
+import LiquidGlassSurface from '../components/LiquidGlassSurface';
 
 const NAV_GROUPS = [
   {
@@ -79,6 +80,7 @@ export default function AppLayout({ darkMode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [sidebarLiquidStatus, setSidebarLiquidStatus] = useState({ active: false, engine: 'css-fallback' });
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -102,6 +104,8 @@ export default function AppLayout({ darkMode }) {
 
   return (
     <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      <AuroraBackground darkMode={darkMode} />
+
       {mobileNavOpen && (
         <div
           className="sidebar-backdrop"
@@ -110,7 +114,23 @@ export default function AppLayout({ darkMode }) {
         />
       )}
 
-      <aside className={`app-sidebar app-sidebar-pro ${mobileNavOpen ? 'open' : ''}`} aria-label="Main Navigation">
+      <aside
+        className={`app-sidebar app-sidebar-pro ${mobileNavOpen ? 'open' : ''}${
+          sidebarLiquidStatus.active ? ' sidebar-liquidgl-active' : ''
+        }`}
+        aria-label="Main Navigation"
+      >
+        <LiquidGlassSurface
+          enabled={true}
+          darkMode={darkMode}
+          darkTint="rgba(15, 23, 42, 0.78)"
+          lightTint="rgba(255, 255, 255, 0.80)"
+          snapshotSelector=".aurora-bg-layer"
+          dynamicSelector=".aurora-canvas"
+          targetClassName="sidebar-liquidgl-lens"
+          onStatusChange={setSidebarLiquidStatus}
+        />
+
         <div className="sidebar-brand">
           <div className="sidebar-brand-left">
             <span className="sidebar-brand-mark" aria-hidden="true">
@@ -200,8 +220,6 @@ export default function AppLayout({ darkMode }) {
       </aside>
 
       <div className="app-main-area">
-        <AuroraBackground darkMode={darkMode} />
-
         <header className="topbar topbar-pro">
           <div className="topbar-left">
             <button
