@@ -246,6 +246,10 @@ export function TaskProvider({ children }) {
   return <TaskContext.Provider value={value}>{children}</TaskContext.Provider>;
 }
 
+export function useOptionalTasks() {
+  return useContext(TaskContext);
+}
+
 export function useTasks() {
   const ctx = useContext(TaskContext);
   if (!ctx) {

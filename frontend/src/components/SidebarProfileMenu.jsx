@@ -10,6 +10,7 @@ export default function SidebarProfileMenu({
   userInitial,
   collapsed = false,
   primaryAction,
+  actions,
   onLogout
 }) {
   const [open, setOpen] = useState(false);
@@ -149,7 +150,11 @@ export default function SidebarProfileMenu({
     return () => clearSubmenuTimer();
   }, []);
 
-  const PrimaryIcon = primaryAction.icon;
+  const menuActions = Array.isArray(actions) && actions.length > 0
+    ? actions
+    : primaryAction
+      ? [primaryAction]
+      : [];
   const displayName = user?.name || (roleLabel === 'Administrator' ? 'Admin' : 'Student');
   const displayEmail = user?.email || '';
 
@@ -234,19 +239,25 @@ export default function SidebarProfileMenu({
 
               <div className="chatgpt-menu-divider" role="separator" />
 
-              <button
-                type="button"
-                className="chatgpt-menu-item"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  setSubmenuOpen(false);
-                  primaryAction.onClick();
-                }}
-              >
-                <PrimaryIcon size={16} strokeWidth={1.85} className="chatgpt-menu-item-icon" aria-hidden="true" />
-                <span>{primaryAction.label}</span>
-              </button>
+              {menuActions.map((action) => {
+                const ActionIcon = action.icon;
+                return (
+                  <button
+                    key={action.label}
+                    type="button"
+                    className="chatgpt-menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      setSubmenuOpen(false);
+                      action.onClick();
+                    }}
+                  >
+                    <ActionIcon size={16} strokeWidth={1.85} className="chatgpt-menu-item-icon" aria-hidden="true" />
+                    <span>{action.label}</span>
+                  </button>
+                );
+              })}
 
               <div className="chatgpt-menu-divider" role="separator" />
 

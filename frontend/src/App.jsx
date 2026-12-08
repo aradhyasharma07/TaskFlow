@@ -152,6 +152,10 @@ export default function App() {
           >
             <Route index element={<AdminDashboardPage />} />
             <Route path="users" element={<AdminUsersPage />} />
+            <Route
+              path="settings"
+              element={<SettingsPage darkMode={darkMode} setThemeMode={setDarkMode} />}
+            />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

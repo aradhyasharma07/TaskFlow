@@ -7,14 +7,14 @@ import React from 'react';
 import { LogOut, Moon, ShieldCheck, Sun, User } from 'lucide-react';
 import { Badge } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { useTasks } from '../context/TaskContext';
+import { useOptionalTasks } from '../context/TaskContext';
 
 export default function SettingsPage({ darkMode, setThemeMode }) {
   const { user, logout } = useAuth();
-  const { clearTasks } = useTasks();
+  const taskContext = useOptionalTasks();
 
   const handleLogout = () => {
-    clearTasks();
+    taskContext?.clearTasks?.();
     logout();
   };
 

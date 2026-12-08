@@ -10,6 +10,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings,
   Shield,
   Users
 } from 'lucide-react';
@@ -25,7 +26,8 @@ const ADMIN_NAV_ITEMS = [
 
 const ADMIN_ROUTE_TITLES = {
   '/admin': 'Admin Dashboard',
-  '/admin/users': 'Manage Users'
+  '/admin/users': 'Manage Users',
+  '/admin/settings': 'Settings'
 };
 
 export default function AdminLayout({ darkMode }) {
@@ -145,11 +147,18 @@ export default function AdminLayout({ darkMode }) {
             roleLabel="Administrator"
             userInitial={userInitial}
             collapsed={sidebarCollapsed}
-            primaryAction={{
-              label: 'Student Workspace',
-              icon: LayoutDashboard,
-              onClick: () => navigate('/')
-            }}
+            actions={[
+              {
+                label: 'Student Workspace',
+                icon: LayoutDashboard,
+                onClick: () => navigate('/')
+              },
+              {
+                label: 'Settings',
+                icon: Settings,
+                onClick: () => navigate('/admin/settings')
+              }
+            ]}
             onLogout={logout}
           />
         </div>
