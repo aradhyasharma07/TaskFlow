@@ -38,6 +38,7 @@ export default function AdminLayout({ darkMode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarLiquidStatus, setSidebarLiquidStatus] = useState({ active: false, engine: 'css-fallback' });
+  const [topbarLiquidStatus, setTopbarLiquidStatus] = useState({ active: false, engine: 'css-fallback' });
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -165,7 +166,22 @@ export default function AdminLayout({ darkMode }) {
       </aside>
 
       <div className="app-main-area">
-        <header className="topbar topbar-pro">
+        <header className={`topbar topbar-pro${topbarLiquidStatus.active ? ' topbar-liquidgl-active' : ''}`}>
+          <LiquidGlassSurface
+            enabled={true}
+            darkMode={darkMode}
+            darkTint="rgba(15, 23, 42, 0.78)"
+            lightTint="rgba(255, 255, 255, 0.80)"
+            refraction={0.025}
+            aberration={0.008}
+            bevelDepth={0.12}
+            bevelWidth={0.10}
+            frost={7}
+            snapshotSelector=".aurora-bg-layer"
+            dynamicSelector=".aurora-canvas"
+            targetClassName="topbar-liquidgl-lens"
+            onStatusChange={setTopbarLiquidStatus}
+          />
           <div className="topbar-left">
             <button
               type="button"

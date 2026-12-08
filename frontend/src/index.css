@@ -3465,12 +3465,71 @@ input[type="file"]::file-selector-button:hover {
 }
 
 .topbar-pro {
+  margin: 10px 12px 0 12px;
+  top: 10px;
+  height: 64px;
+  border-radius: 14px;
   background: var(--glass-bg);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-  border-bottom: 1px solid var(--glass-border);
-  box-shadow: var(--glass-highlight);
-  padding: 12px 24px;
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  padding: 0 18px;
+}
+
+.topbar-pro.topbar-liquidgl-active {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: rgba(255, 255, 255, 0.48);
+  box-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.70);
+}
+
+.topbar-pro.topbar-liquidgl-active::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    125% 110% at 50% 45%,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(255, 255, 255, 0.28) 70%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+[data-theme="dark"] .topbar-pro.topbar-liquidgl-active {
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+[data-theme="dark"] .topbar-pro.topbar-liquidgl-active::before {
+  background: radial-gradient(
+    125% 110% at 50% 45%,
+    rgba(15, 23, 42, 0.48) 0%,
+    rgba(15, 23, 42, 0.30) 70%,
+    rgba(15, 23, 42, 0.06) 100%
+  );
+}
+
+.topbar-liquidgl-lens {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.topbar-pro .topbar-left,
+.topbar-pro .topbar-right {
+  position: relative;
+  z-index: 2;
 }
 
 .topbar-heading-group {
@@ -3482,7 +3541,20 @@ input[type="file"]::file-selector-button:hover {
 .topbar-breadcrumb {
   font-size: 0.74rem;
   font-weight: 500;
-  color: var(--color-text-light);
+  color: #475569;
+}
+
+[data-theme="dark"] .topbar-breadcrumb {
+  color: #CBD5E1;
+}
+
+@media (max-width: 768px) {
+  .topbar-pro {
+    margin: 8px 10px 0 10px;
+    top: 8px;
+    padding: 0 14px;
+    border-radius: 12px;
+  }
 }
 
 .topbar-pro .topbar-title {
