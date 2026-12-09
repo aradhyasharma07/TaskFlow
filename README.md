@@ -506,9 +506,6 @@ See [.env.example](./.env.example) for the complete template. Never commit `.env
 - **Aaryan Chhabra** — [https://github.com/Chhabra-hash](https://github.com/Chhabra-hash)
 - **Gunit Batra** — [https://github.com/Gunit12345-crypto](https://github.com/Gunit12345-crypto)
 
-**Project Mentor:** Mr. Ravinder Kumar  
-**Institution:** Chitkara University  
-**Course:** Back End Engineering (`24CAI0303`)
 
 ---
 
