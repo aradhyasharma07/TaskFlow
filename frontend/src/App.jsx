@@ -1,5 +1,7 @@
 // ==============================================================================
-// Phase 4: React SPA Root with Nested Routes, AuthProvider & TaskProvider
+// TaskFlow - Root Application Component
+// Responsibilities: Client-side routing, authentication context,
+// nested route configuration, and task state management.
 // File: frontend/src/App.jsx
 // ==============================================================================
 
