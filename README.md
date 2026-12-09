@@ -443,6 +443,7 @@ See [.env.example](./.env.example) for the complete template. Never commit `.env
 
 | Suite | Command | Scope & Type |
 | --- | --- | --- |
+| **Jest Unit Tests (Auth Validation)** | `npm test` / `npm run test:coverage` | Mocked Jest unit tests (`tests/authValidation.test.js`) for `middleware/validate.js` (10 cases: TC01–TC10); see [Jest Testing Report](documentation/JEST_TESTING_REPORT.md) |
 | **Consolidated Regression Runner (Unit-Only)** | `node scripts/testPhase9C.js --unit-only` | Unit & security checks (Phases 7, 8, 8A, 8B, 9A), Python `unittest`, React production build |
 | **Consolidated Regression Runner (Full Local)** | `node scripts/testPhase9C.js` | Full integration against isolated `taskflow_test_verify` DB + DNS SRV setup |
 | **Email Providers (Mocked)** | `node scripts/testPhase40A.js` | Mocked SMTP, Brevo HTTPS, and Gmail REST API OAuth/MIME tests (8 cases) |

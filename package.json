@@ -8,6 +8,9 @@
     "dev": "nodemon server.js",
     "dev:react": "npm --prefix frontend run dev",
     "build:react": "npm --prefix frontend run build",
+    "test": "jest --runInBand",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage --runInBand",
     "demo:all": "node node-demos/00_globals_and_js_basics.js && node node-demos/01_event_loop.js && node node-demos/02_buffers_streams.js && node node-demos/03_event_emitter.js && node node-demos/04_fs_path.js && node node-demos/06_es_module.mjs",
     "demo:globals": "node node-demos/00_globals_and_js_basics.js",
     "demo:event-loop": "node node-demos/01_event_loop.js",
@@ -48,6 +51,21 @@
     "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
+    "jest": "^30.5.2",
     "nodemon": "^3.1.14"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": [
+      "**/tests/**/*.test.js"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/frontend/",
+      "/scripts/"
+    ],
+    "collectCoverageFrom": [
+      "middleware/validate.js"
+    ]
   }
 }
