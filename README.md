@@ -439,11 +439,33 @@ See [.env.example](./.env.example) for the complete template. Never commit `.env
 
 ## Testing and Verification
 
+### Resource-Wise Jest Assessment Suite (15 Tests)
+
+TaskFlow's Jest assessment suite tests request-body validation and normalization in `middleware/validate.js` across three independent resources using mocked Express `req`, `res`, and `next` objects:
+
+| Resource | Number of Assessment Tests |
+| --- | ---: |
+| Registration | 5 |
+| Login | 5 |
+| Task Management | 5 |
+| Total | 15 |
+
+- **Run all 15 assessment tests:** `npm test`
+- **Run by resource (5 tests each):** `npm run test:registration`, `npm run test:login`, `npm run test:tasks`
+- **Run a single test case by ID:** `npm test -- -t "REG01"`, `npm test -- -t "LOG02"`, `npm test -- -t "TASK03"` (works for `REG01`–`REG05`, `LOG01`–`LOG05`, `TASK01`–`TASK05`)
+- **Coverage & Watch:** `npm run test:coverage`, `npm run test:watch`
+- **Existing Auth/OTP Regression Suite (10 tests, `tests/authValidation.test.js`):** `npm run test:regression`
+- **Combined Assessment + Regression (25 tests):** `npm run test:all`
+- **Full Report:** See [Jest Testing Report](documentation/JEST_TESTING_REPORT.md).
+
+> **Scope Note:** These isolated Jest middleware tests verify input validation and normalization only; they do not constitute complete registration, login, database CRUD, or end-to-end API testing.
+
 ### Automated Test Suites in Repository
 
 | Suite | Command | Scope & Type |
 | --- | --- | --- |
-| **Jest Unit Tests (Auth Validation)** | `npm test` / `npm run test:coverage` | Mocked Jest unit tests (`tests/authValidation.test.js`) for `middleware/validate.js` (10 cases: TC01–TC10); see [Jest Testing Report](documentation/JEST_TESTING_REPORT.md) |
+| **Jest Assessment Suites** | `npm test` / `npm run test:coverage` | 15 mocked Jest unit tests across `tests/registration.test.js`, `tests/login.test.js`, and `tests/taskManagement.test.js`; see [Jest Testing Report](documentation/JEST_TESTING_REPORT.md) |
+| **Jest Auth Regression Suite** | `npm run test:regression` / `npm run test:all` | Existing 10 mocked unit tests in `tests/authValidation.test.js` (`TC01`–`TC10`) |
 | **Consolidated Regression Runner (Unit-Only)** | `node scripts/testPhase9C.js --unit-only` | Unit & security checks (Phases 7, 8, 8A, 8B, 9A), Python `unittest`, React production build |
 | **Consolidated Regression Runner (Full Local)** | `node scripts/testPhase9C.js` | Full integration against isolated `taskflow_test_verify` DB + DNS SRV setup |
 | **Email Providers (Mocked)** | `node scripts/testPhase40A.js` | Mocked SMTP, Brevo HTTPS, and Gmail REST API OAuth/MIME tests (8 cases) |

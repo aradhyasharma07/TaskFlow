@@ -9,8 +9,13 @@
     "dev:react": "npm --prefix frontend run dev",
     "build:react": "npm --prefix frontend run build",
     "test": "jest --runInBand",
+    "test:registration": "jest --runInBand tests/registration.test.js",
+    "test:login": "jest --runInBand tests/login.test.js",
+    "test:tasks": "jest --runInBand tests/taskManagement.test.js",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage --runInBand",
+    "test:regression": "jest --runInBand --testMatch \"**/tests/authValidation.test.js\"",
+    "test:all": "jest --runInBand --testMatch \"**/tests/**/*.test.js\"",
     "demo:all": "node node-demos/00_globals_and_js_basics.js && node node-demos/01_event_loop.js && node node-demos/02_buffers_streams.js && node node-demos/03_event_emitter.js && node node-demos/04_fs_path.js && node node-demos/06_es_module.mjs",
     "demo:globals": "node node-demos/00_globals_and_js_basics.js",
     "demo:event-loop": "node node-demos/01_event_loop.js",
@@ -57,7 +62,9 @@
   "jest": {
     "testEnvironment": "node",
     "testMatch": [
-      "**/tests/**/*.test.js"
+      "**/tests/registration.test.js",
+      "**/tests/login.test.js",
+      "**/tests/taskManagement.test.js"
     ],
     "testPathIgnorePatterns": [
       "/node_modules/",

@@ -21,3 +21,4 @@ __pycache__/
 ai-service/.env
 # Private database cleanup backups
 backups/
+coverage/
