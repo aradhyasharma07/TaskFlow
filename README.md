@@ -78,7 +78,7 @@ TaskFlow is a full-stack student task management and academic productivity platf
 10. **Productivity Analytics:** Live completion rates, priority distributions, overdue counts, and daily/monthly completion trends computed from MongoDB records.
 11. **CSV & PDF Report Generation:** Filtered task summary previews and downloadable exports in formula-injection-sanitized CSV and multi-page PDF (`pdfkit`) formats (capped at 500 tasks per export with truncation notice).
 12. **File Attachments:** Authenticated task file uploads and downloads via `multer` with file size and extension/MIME validation.
-13. **Account Settings & Synchronized Theme Management:** Shared `SettingsPage` accessible from both `/settings` (Student Workspace) and `/admin/settings` (Admin Workspace) displaying read-only account details, OTP security status, Light/Dark theme persistence, and `Log out`.
+13. **Account Settings & Synchronized Theme Management:** Shared `SettingsPage` accessible from both `/settings` (Student Workspace) and `/admin/settings` (Admin Workspace) displaying read-only account details, OTP security status, Light/Dark theme persistence (defaulting to Dark Mode), and `Log out`.
 14. **Public Pages & Contact Us:** Seven public informational routes (`/about`, `/features`, `/how-it-works`, `/user-guide`, `/faqs`, `/support`, `/contact`) plus a functional, rate-limited Contact Us form (`POST /api/contact`) with primary inbox delivery and visitor confirmation emails.
 15. **Responsive Navigation & Modern UI:** Collapsible grouped sidebar (`236px` expanded / `72px` collapsed), floating Liquid Glass header, React portal account menu, mobile drawer, and animated WebGL2 backgrounds.
 

@@ -46,7 +46,7 @@ function ScrollToTopOnRouteChange() {
 
 export default function App() {
   const [darkMode, setDarkMode] = useState(() => {
-    return localStorage.getItem('taskflow_theme') === 'dark';
+    return localStorage.getItem('taskflow_theme') !== 'light';
   });
 
   useEffect(() => {
