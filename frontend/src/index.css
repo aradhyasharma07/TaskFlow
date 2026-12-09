@@ -4795,14 +4795,16 @@ input[type="file"]::file-selector-button:hover {
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  border: 1px solid #E2E8F0;
-  background-color: #F8FAFC;
-  color: #334155;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background-color: rgba(248, 250, 252, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #1E293B;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-decoration: none;
-  transition: border-color var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
+  transition: border-color var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .public-footer-social-btn:hover,
@@ -4810,20 +4812,43 @@ input[type="file"]::file-selector-button:hover {
   border-color: #5227FF;
   color: #5227FF;
   background-color: #EEF2FF;
+  transform: translateY(-1px);
   outline: none;
 }
 
+.public-footer-social-btn-linkedin {
+  color: #0A66C2;
+}
+
+.public-footer-social-btn-linkedin:hover,
+.public-footer-social-btn-linkedin:focus-visible {
+  border-color: #0A66C2;
+  color: #0A66C2;
+  background-color: rgba(10, 102, 194, 0.10);
+}
+
 [data-theme="dark"] .public-footer-social-btn {
-  border-color: #1F2937;
-  background-color: #111827;
-  color: #CBD5E1;
+  border-color: rgba(255, 255, 255, 0.14);
+  background-color: rgba(17, 24, 39, 0.68);
+  color: #E2E8F0;
 }
 
 [data-theme="dark"] .public-footer-social-btn:hover,
 [data-theme="dark"] .public-footer-social-btn:focus-visible {
   border-color: #7C3AED;
-  color: #E0E7FF;
-  background-color: rgba(82, 39, 255, 0.16);
+  color: #FFFFFF;
+  background-color: rgba(82, 39, 255, 0.18);
+}
+
+[data-theme="dark"] .public-footer-social-btn-linkedin {
+  color: #0A66C2;
+}
+
+[data-theme="dark"] .public-footer-social-btn-linkedin:hover,
+[data-theme="dark"] .public-footer-social-btn-linkedin:focus-visible {
+  border-color: #0A66C2;
+  color: #3897F0;
+  background-color: rgba(10, 102, 194, 0.18);
 }
 
 .public-footer-bottom {
