@@ -22,6 +22,15 @@
 | **AI Service** | [https://taskflow-ai-9kf9.onrender.com](https://taskflow-ai-9kf9.onrender.com) | Separate FastAPI microservice |
 | **AI Service Health** | [https://taskflow-ai-9kf9.onrender.com/health](https://taskflow-ai-9kf9.onrender.com/health) | AI planner liveness and model version |
 
+
+## Project Documentation
+
+| Document | Format | Access |
+| --- | --- | --- |
+| Final Project Report | PDF | [View Report](./documentation/2410998514_Report.pdf) |
+| Final Project Presentation | PDF | [View Presentation](./documentation/2410998514_ppt.pdf) |
+| Jest Testing Report | Markdown | [View Test Cases and Results](./documentation/JEST_TESTING_REPORT.md) |
+
 > **Availability Note:** The URLs above reflect the configured Render deployment endpoints; live HTTP responses were not probed during this documentation-only update, and Render free-tier services may take 30–60 seconds on cold start.
 
 ## Table of Contents
