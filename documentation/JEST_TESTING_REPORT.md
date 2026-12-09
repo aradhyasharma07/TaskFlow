@@ -153,7 +153,31 @@ During live evaluation, any team member can run either a full resource suite or 
 
 ---
 
-## 8. Testing Limitations
+## 8. Intentional Test Failure Demonstration
+
+To verify that every assessment test detects real mismatches (Pass -> Fail -> Pass), each of the 15 test cases supports a controlled temporary mutation. For example, changing `student@example.test` to `student@exampele.test` in `LOG01` fails because `LOG01` asserts `expect(req.body.email).toBe('student@example.test')`.
+
+| ID | File Location | Original Value | Intentional Modification | Expected Failure Reason | Individual Command | Restoration Instruction |
+| --- | --- | --- | --- | --- | --- | --- |
+| **REG01** | `tests/registration.test.js` | `email: '  Student.Example@TestDomain.ORG  '` | `email: '  Student.Typo@TestDomain.ORG  '` | `req.body.email` becomes `'student.typo@testdomain.org'`, failing `toBe('student.example@testdomain.org')` | `npm test -- -t "REG01"` | Restore `'  Student.Example@TestDomain.ORG  '` |
+| **REG02** | `tests/registration.test.js` | `email: 'invalid-email-format'` | `email: 'valid.student@example.test'` | Middleware accepts valid email and calls `next()`, failing `expect(next).not.toHaveBeenCalled()` | `npm test -- -t "REG02"` | Restore `'invalid-email-format'` |
+| **REG03** | `tests/registration.test.js` | Omit `password` in `createMockHttpContext` | Add `password: 'SyntheticPassword123!'` | Middleware accepts valid payload and calls `next()`, failing `expect(next).not.toHaveBeenCalled()` | `npm test -- -t "REG03"` | Remove `password` property |
+| **REG04** | `tests/registration.test.js` | `password: '12345'` | `password: '123456'` | 6-character password is accepted and `next()` is called, failing `expect(next).not.toHaveBeenCalled()` | `npm test -- -t "REG04"` | Restore `'12345'` |
+| **REG05** | `tests/registration.test.js` | `name: 'A'` | `name: 'AB'` | 2-character name is accepted and `next()` is called, failing `expect(next).not.toHaveBeenCalled()` | `npm test -- -t "REG05"` | Restore `'A'` |
+| **LOG01** | `tests/login.test.js` | `email: 'student@example.test'` | `email: 'student@exampele.test'` | `req.body.email` becomes `'student@exampele.test'`, failing `expect(req.body.email).toBe('student@example.test')` | `npm test -- -t "LOG01"` | Restore `'student@example.test'` |
+| **LOG02** | `tests/login.test.js` | Omit `email` in `createMockHttpContext` | Add `email: 'student@example.test'` | Middleware accepts valid login and calls `next()`, failing `expect(next).not.toHaveBeenCalled()` | `npm test -- -t "LOG02"` | Remove `email` property |
+| **LOG03** | `tests/login.test.js` | `email: 'not-an-email'` | `email: 'valid@example.test'` | Middleware accepts valid email and calls `next()`, failing `expect(next).not.toHaveBeenCalled()` | `npm test -- -t "LOG03"` | Restore `'not-an-email'` |
+| **LOG04** | `tests/login.test.js` | Omit `password` in `createMockHttpContext` | Add `password: 'SyntheticPassword123!'` | Middleware accepts valid login and calls `next()`, failing `expect(next).not.toHaveBeenCalled()` | `npm test -- -t "LOG04"` | Remove `password` property |
+| **LOG05** | `tests/login.test.js` | `expect(req.body.email).toBe('student.login@example.test')` | `expect(req.body.email).toBe('STUDENT.LOGIN@EXAMPLE.TEST')` | Middleware normalizes email to lowercase, failing uppercase expectation | `npm test -- -t "LOG05"` | Restore `'student.login@example.test'` |
+| **TASK01** | `tests/taskManagement.test.js` | `priority: 'high'` | `priority: 'low'` | `req.body.priority` becomes `'low'`, failing `expect(req.body.priority).toBe('high')` | `npm test -- -t "TASK01"` | Restore `'high'` |
+| **TASK02** | `tests/taskManagement.test.js` | Omit `title` in `createMockHttpContext` | Add `title: 'Valid Task Title'` | Middleware accepts task and calls `next()`, failing `expect(next).not.toHaveBeenCalled()` | `npm test -- -t "TASK02"` | Remove `title` property |
+| **TASK03** | `tests/taskManagement.test.js` | `priority: 'urgent'` | `priority: 'high'` | Middleware accepts `'high'` and calls `next()`, failing `expect(next).not.toHaveBeenCalled()` | `npm test -- -t "TASK03"` | Restore `'urgent'` |
+| **TASK04** | `tests/taskManagement.test.js` | `title: 'A'` | `title: 'AB'` | 2-character title is accepted and `next()` is called, failing `expect(next).not.toHaveBeenCalled()` | `npm test -- -t "TASK04"` | Restore `'A'` |
+| **TASK05** | `tests/taskManagement.test.js` | `expect(req.body.priority).toBe('high')` | `expect(req.body.priority).toBe('HIGH')` | Middleware lowercases priority to `'high'`, failing uppercase expectation | `npm test -- -t "TASK05"` | Restore `'high'` |
+
+---
+
+## 9. Testing Limitations
 
 - **Scope Boundary:** These Jest unit tests exercise request-body validation and normalization in `middleware/validate.js` using mocked Express objects. They do **not** test MongoDB persistence, password hashing, JWT signing, OTP cryptographic verification, email delivery, or full HTTP route integration.
 - **Complementary Suites:** End-to-end API, database, and email provider tests remain covered separately by `scripts/testPhase9C.js`, `scripts/testPhase40A.js`, `scripts/testContactUs.js`, and `ai-service` Python `unittest` suites.

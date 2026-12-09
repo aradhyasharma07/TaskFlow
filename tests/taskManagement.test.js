@@ -26,6 +26,9 @@ describe('Resource 3: Task Management Input Validation (validateTaskInput)', () 
         expect(next).toHaveBeenCalledTimes(1);
         expect(res.status).not.toHaveBeenCalled();
         expect(res.json).not.toHaveBeenCalled();
+        expect(req.body.title).toBe('Complete Unit Testing Report');
+        expect(req.body.description).toBe('Document Jest assessment test cases');
+        expect(req.body.priority).toBe('high');
     });
 
     test('TASK02 — Missing task title: returns HTTP 400 and does not call next()', () => {

@@ -30,6 +30,8 @@ describe('Resource 2: Login Input Validation (validateLoginInput)', () => {
         expect(next).toHaveBeenCalledTimes(1);
         expect(res.status).not.toHaveBeenCalled();
         expect(res.json).not.toHaveBeenCalled();
+        expect(req.body.email).toBe('student@example.test');
+        expect(req.body.password).toBe('SyntheticPassword123!');
     });
 
     test('LOG02 — Missing email address: returns HTTP 400 and does not call next()', () => {
@@ -90,5 +92,6 @@ describe('Resource 2: Login Input Validation (validateLoginInput)', () => {
         expect(res.status).not.toHaveBeenCalled();
         expect(res.json).not.toHaveBeenCalled();
         expect(req.body.email).toBe('student.login@example.test');
+        expect(req.body.password).toBe('SyntheticPassword123!');
     });
 });

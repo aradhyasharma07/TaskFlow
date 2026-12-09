@@ -28,6 +28,7 @@ describe('Resource 1: Registration Input Validation (validateRegisterInput)', ()
         expect(res.json).not.toHaveBeenCalled();
         expect(req.body.name).toBe('Test Student');
         expect(req.body.email).toBe('student.example@testdomain.org');
+        expect(req.body.password).toBe('SyntheticPassword123!');
     });
 
     test('REG02 — Invalid email address: returns HTTP 400 and does not call next()', () => {
