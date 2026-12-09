@@ -22,6 +22,9 @@ export function ProtectedRoute({ children }) {
   }
 
   if (!isAuthenticated) {
+    if (location.pathname === '/') {
+      return <Navigate to="/register" replace />;
+    }
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
@@ -63,6 +66,9 @@ export function AdminRoute({ children }) {
   }
 
   if (!isAuthenticated) {
+    if (location.pathname === '/') {
+      return <Navigate to="/register" replace />;
+    }
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

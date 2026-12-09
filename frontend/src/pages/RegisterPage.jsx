@@ -224,7 +224,7 @@ export default function RegisterPage({ darkMode, toggleTheme }) {
 
       <p className="auth-footer-text">
         Already have an account?{' '}
-        <Link to="/login" className="auth-link">Sign in</Link>
+        <Link to="/login" className="auth-link">Sign In</Link>
       </p>
     </AuthLayout>
   );
